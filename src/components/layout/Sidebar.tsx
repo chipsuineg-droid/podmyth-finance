@@ -13,14 +13,14 @@ import {
   FileCheck2,
   Menu,
   X,
-  ChevronDown,
+  ChevronRight,
 } from 'lucide-react'
 
 const MAIN_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/invoices', label: 'Invoices', icon: Receipt },
   { href: '/quotations', label: 'Quotations', icon: FileText },
-  { href: '/clients', label: 'Client Directory', icon: Users },
+  { href: '/clients', label: 'Clients', icon: Users },
   {
     label: 'Inventory',
     icon: Package,
@@ -59,58 +59,72 @@ export function Sidebar() {
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/')
 
   const NavContent = () => (
-    <nav className="flex flex-col h-full bg-white text-[#111111]">
-      {/* Brand Header */}
-      <div className="px-6 py-5 border-b border-[#E5E5E5]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-[#C62828] flex items-center justify-center font-black text-white text-xs tracking-tighter">
+    <nav className="flex flex-col h-full" style={{ background: '#ffffff' }}>
+
+      {/* ── Brand ── */}
+      <div className="px-5 pt-6 pb-5">
+        <div className="flex items-center gap-3">
+          {/* Logo mark */}
+          <div
+            className="w-9 h-9 flex items-center justify-center font-black text-white text-[11px] tracking-tighter flex-shrink-0"
+            style={{ background: '#C62828', borderRadius: '10px' }}
+          >
             PM
           </div>
           <div>
-            <div className="text-[13px] font-black text-[#111111] tracking-widest uppercase">
-              PODMYTH
+            <div className="text-[15px] font-bold text-[#1d1d1f] tracking-tight leading-none">
+              Pod<span className="text-[#C62828]">Myth</span>
             </div>
-            <div className="text-[9px] text-[#C62828] font-bold tracking-widest uppercase">
+            <div className="text-[10px] text-[#aeaeb2] font-medium mt-0.5 tracking-wide uppercase">
               Finance & Inventory
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Navigation Links */}
-      <div className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
+      {/* ── Nav items ── */}
+      <div className="flex-1 overflow-y-auto px-3 space-y-0.5 pb-4">
+
+        {/* Section label */}
+        <p className="px-3 pt-1 pb-2 text-[10px] font-semibold text-[#aeaeb2] uppercase tracking-[0.07em]">
+          Main
+        </p>
+
         {MAIN_NAV.map(item => {
           if (item.children) {
             const isGroupOpen = openGroups.includes(item.label)
             const hasActive = item.children.some(c => isActive(c.href))
             return (
-              <div key={item.label} className="mb-1">
+              <div key={item.label}>
                 <button
                   onClick={() => toggleGroup(item.label)}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                    hasActive ? 'text-[#C62828]' : 'text-gray-700 hover:bg-[#F8F9FA]'
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-[9px] text-[13px] font-medium transition-all duration-150 ${
+                    hasActive
+                      ? 'text-[#C62828] bg-[rgba(198,40,40,0.06)]'
+                      : 'text-[#1d1d1f] hover:bg-[#F5F5F7]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <item.icon size={15} />
+                    <item.icon size={16} className={hasActive ? 'text-[#C62828]' : 'text-[#6e6e73]'} />
                     <span>{item.label}</span>
                   </div>
-                  <ChevronDown
+                  <ChevronRight
                     size={13}
-                    className={`transition-transform text-gray-400 ${isGroupOpen ? 'rotate-180' : ''}`}
+                    className={`text-[#aeaeb2] transition-transform duration-200 ${isGroupOpen ? 'rotate-90' : ''}`}
                   />
                 </button>
+
                 {isGroupOpen && (
-                  <div className="ml-5 mt-0.5 border-l-2 border-[#E5E5E5] pl-3 space-y-0.5">
+                  <div className="ml-[26px] mt-0.5 pl-3 border-l border-[#E8E8ED] space-y-0.5 mb-1">
                     {item.children.map(child => (
                       <Link
                         key={child.href}
                         href={child.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`block px-3 py-1.5 text-xs transition-colors ${
+                        className={`block px-3 py-1.5 rounded-[8px] text-[13px] transition-all duration-100 ${
                           isActive(child.href)
-                            ? 'text-[#C62828] font-black border-l-2 border-[#C62828] -ml-[14px] pl-[12px] bg-red-50/40'
-                            : 'text-gray-600 hover:text-[#111111] font-medium'
+                            ? 'text-[#C62828] font-semibold bg-[rgba(198,40,40,0.06)]'
+                            : 'text-[#6e6e73] font-medium hover:text-[#1d1d1f] hover:bg-[#F5F5F7]'
                         }`}
                       >
                         {child.label}
@@ -128,44 +142,51 @@ export function Sidebar() {
               key={item.href}
               href={item.href!}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                active ? 'bg-[#111111] text-white' : 'text-gray-700 hover:bg-[#F8F9FA]'
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-[9px] text-[13px] font-medium transition-all duration-150 ${
+                active
+                  ? 'bg-[#1d1d1f] text-white'
+                  : 'text-[#1d1d1f] hover:bg-[#F5F5F7]'
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <item.icon size={15} className={active ? 'text-white' : 'text-gray-500'} />
-                <span>{item.label}</span>
-              </div>
+              <item.icon size={16} className={active ? 'text-white' : 'text-[#6e6e73]'} />
+              <span>{item.label}</span>
             </Link>
           )
         })}
-      </div>
 
-      {/* Down Below: Dedicated Monthly Audit Reports Link */}
-      <div className="px-3 py-3 border-t border-[#E5E5E5] bg-[#F8F9FA]">
+        {/* Divider */}
+        <div className="h-px bg-[#E8E8ED] my-3 mx-3" />
+
+        {/* Monthly Audits */}
         <Link
           href="/reconciliation"
           onClick={() => setMobileOpen(false)}
-          className={`flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-colors ${
+          className={`flex items-center justify-between px-3 py-2 rounded-[9px] text-[13px] font-medium transition-all duration-150 ${
             isActive('/reconciliation')
-              ? 'bg-[#111111] text-white border-[#111111]'
-              : 'bg-white text-[#C62828] border-red-200 hover:border-[#C62828]'
+              ? 'bg-[#1d1d1f] text-white'
+              : 'text-[#1d1d1f] hover:bg-[#F5F5F7]'
           }`}
         >
-          <div className="flex items-center gap-2">
-            <FileCheck2 size={14} className={isActive('/reconciliation') ? 'text-white' : 'text-[#C62828]'} />
+          <div className="flex items-center gap-2.5">
+            <FileCheck2 size={16} className={isActive('/reconciliation') ? 'text-white' : 'text-[#6e6e73]'} />
             <span>Monthly Audits</span>
           </div>
-          <span className="text-[9px] font-black uppercase tracking-wider bg-red-100 text-[#C62828] px-1.5 py-0.5">REPORTS</span>
+          <span
+            className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+            style={{ background: 'rgba(198,40,40,0.08)', color: '#C62828' }}
+          >
+            Reports
+          </span>
         </Link>
       </div>
 
-      {/* Footer Info */}
-      <div className="px-5 py-3 border-t border-[#E5E5E5] bg-white">
-        <div className="flex items-center justify-between text-[11px] text-gray-600">
-          <span className="font-semibold text-gray-500 uppercase tracking-wider text-[10px]">Total Assets</span>
-          <span className="font-mono font-bold text-[#111111] tabular-nums">$1,110.00</span>
-        </div>
+      {/* ── Footer strip ── */}
+      <div
+        className="mx-3 mb-4 px-4 py-3 rounded-[12px]"
+        style={{ background: '#F5F5F7', border: '1px solid #E8E8ED' }}
+      >
+        <p className="text-[10px] font-semibold text-[#aeaeb2] uppercase tracking-[0.06em] mb-1">Total Assets</p>
+        <p className="text-[16px] font-bold text-[#1d1d1f] tabular-nums">$1,110.00</p>
       </div>
     </nav>
   )
@@ -173,28 +194,49 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col fixed left-0 top-0 h-screen w-64 bg-white border-r border-[#E5E5E5] z-30 print:hidden">
+      <aside
+        className="hidden lg:flex flex-col fixed left-0 top-0 h-screen z-30 print:hidden"
+        style={{ width: '248px', background: '#ffffff', borderRight: '1px solid #E8E8ED' }}
+      >
         <NavContent />
       </aside>
 
       {/* Mobile Top Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-4 py-3 print:hidden">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 bg-[#C62828] flex items-center justify-center font-black text-white text-[10px]">
+      <div
+        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-3"
+        style={{ background: '#ffffff', borderBottom: '1px solid #E8E8ED' }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-7 h-7 flex items-center justify-center font-black text-white text-[10px]"
+            style={{ background: '#C62828', borderRadius: '7px' }}
+          >
             PM
           </div>
-          <span className="text-sm font-black text-[#111111] tracking-widest uppercase">PodMyth</span>
+          <span className="text-[15px] font-bold text-[#1d1d1f] tracking-tight">
+            Pod<span className="text-[#C62828]">Myth</span>
+          </span>
         </div>
-        <button onClick={() => setMobileOpen(!mobileOpen)} className="p-1">
-          {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+        <button
+          onClick={() => setMobileOpen(!mobileOpen)}
+          className="p-1.5 rounded-[8px] hover:bg-[#F5F5F7] transition-colors"
+        >
+          {mobileOpen ? <X size={18} className="text-[#1d1d1f]" /> : <Menu size={18} className="text-[#1d1d1f]" />}
         </button>
       </div>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <>
-          <div className="lg:hidden fixed inset-0 bg-black/40 z-40 print:hidden" onClick={() => setMobileOpen(false)} />
-          <aside className="lg:hidden fixed left-0 top-0 h-screen w-72 bg-white z-50 shadow-xl print:hidden">
+          <div
+            className="lg:hidden fixed inset-0 z-40 print:hidden"
+            style={{ background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside
+            className="lg:hidden fixed left-0 top-0 h-screen z-50 print:hidden"
+            style={{ width: '272px', background: '#ffffff', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}
+          >
             <NavContent />
           </aside>
         </>
