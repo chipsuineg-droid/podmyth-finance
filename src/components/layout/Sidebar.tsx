@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import Image from 'next/image'
 import {
   LayoutDashboard,
   FileText,
@@ -63,23 +64,20 @@ export function Sidebar() {
 
       {/* ── Brand ── */}
       <div className="px-5 pt-6 pb-5">
-        <div className="flex items-center gap-3">
-          {/* Logo mark */}
-          <div
-            className="w-9 h-9 flex items-center justify-center font-black text-white text-[11px] tracking-tighter flex-shrink-0"
-            style={{ background: '#C62828', borderRadius: '10px' }}
-          >
-            PM
-          </div>
-          <div>
-            <div className="text-[15px] font-bold text-[#1d1d1f] tracking-tight leading-none">
-              Pod<span className="text-[#C62828]">Myth</span>
-            </div>
-            <div className="text-[10px] text-[#aeaeb2] font-medium mt-0.5 tracking-wide uppercase">
-              Finance & Inventory
-            </div>
-          </div>
-        </div>
+        <Link href="/dashboard" className="block">
+          <Image
+            src="/podmyth-logo.png"
+            alt="PodMyth Logo"
+            width={148}
+            height={56}
+            priority
+            className="object-contain"
+            style={{ maxHeight: '52px', width: 'auto' }}
+          />
+        </Link>
+        <p className="text-[10px] text-[#aeaeb2] font-medium mt-2 tracking-wide uppercase">
+          Finance & Inventory
+        </p>
       </div>
 
       {/* ── Nav items ── */}
@@ -203,20 +201,20 @@ export function Sidebar() {
 
       {/* Mobile Top Header */}
       <div
-        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-3"
+        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-2.5"
         style={{ background: '#ffffff', borderBottom: '1px solid #E8E8ED' }}
       >
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-7 h-7 flex items-center justify-center font-black text-white text-[10px]"
-            style={{ background: '#C62828', borderRadius: '7px' }}
-          >
-            PM
-          </div>
-          <span className="text-[15px] font-bold text-[#1d1d1f] tracking-tight">
-            Pod<span className="text-[#C62828]">Myth</span>
-          </span>
-        </div>
+        <Link href="/dashboard">
+          <Image
+            src="/podmyth-logo.png"
+            alt="PodMyth Logo"
+            width={110}
+            height={42}
+            priority
+            className="object-contain"
+            style={{ maxHeight: '38px', width: 'auto' }}
+          />
+        </Link>
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
           className="p-1.5 rounded-[8px] hover:bg-[#F5F5F7] transition-colors"
