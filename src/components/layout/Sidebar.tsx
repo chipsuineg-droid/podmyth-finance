@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Image from 'next/image'
+import { formatCurrency } from '@/lib/finance'
 import {
   LayoutDashboard,
   FileText,
@@ -50,6 +51,20 @@ export function Sidebar() {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState<string[]>(['Inventory', 'Finance'])
+  const [totalAssets, setTotalAssets] = useState<number | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/analytics', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(json => {
+        if (active && json?.data && typeof json.data.totalRecordedAssets === 'number') {
+          setTotalAssets(json.data.totalRecordedAssets)
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [pathname])
 
   const toggleGroup = (label: string) => {
     setOpenGroups(prev =>
@@ -183,7 +198,9 @@ export function Sidebar() {
         style={{ background: '#F5F5F7', border: '1px solid #E8E8ED' }}
       >
         <p className="text-[10px] font-semibold text-[#aeaeb2] uppercase tracking-[0.06em] mb-1">Total Assets</p>
-        <p className="text-[16px] font-bold text-[#1d1d1f] tabular-nums">$1,110.00</p>
+        <p className="text-[16px] font-bold text-[#1d1d1f] tabular-nums">
+          {totalAssets !== null ? formatCurrency(totalAssets) : 'Loading…'}
+        </p>
       </div>
     </nav>
   )

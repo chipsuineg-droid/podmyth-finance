@@ -1,12 +1,12 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import { format } from 'date-fns'
 import { formatCurrency, formatPercent } from '@/lib/finance'
 import { toast } from '@/components/ui/Toaster'
 import {
-  FileCheck2, CheckCircle2, Circle, Clock, Printer,
-  Download, ArrowRight, ShieldCheck, DollarSign, Package,
-  AlertCircle, ArrowUpRight, ArrowDownLeft, Calendar, FileSpreadsheet,
-  Check, RefreshCw
+  CheckCircle2, Circle, Printer, Calendar, FileSpreadsheet,
+  ArrowUpRight, ArrowDownLeft, Plus
 } from 'lucide-react'
 
 interface ActionPointItem {
@@ -45,12 +45,6 @@ interface PendingInvoiceItem {
   status: string
 }
 
-interface UnbankedFundItem {
-  description: string
-  amount: number
-  status: string
-}
-
 interface TopProductItem {
   name: string
   unitsSold: number
@@ -59,52 +53,83 @@ interface TopProductItem {
   profit: number
 }
 
-interface TradingPerformance {
-  grossRevenue: number
-  totalCOGS: number
-  grossProfit: number
-  grossMargin: number
-  operatingExpenses: number
-  netProfit: number
-  netMargin: number
-  invoicesCount: number
+interface StockTakeSummary {
+  id: string
+  status: string
+  createdAt: string
+  reconciledAt: string | null
+  linesCount: number
+  netVarianceUnits: number
+  shrinkageLoss: number
 }
 
 interface ReconciliationData {
   month: string
   monthLabel: string
-  isOfficialOctober: boolean
-  availableMonths: { value: string; label: string; isOfficial?: boolean }[]
-  // 4 Pillars
+  isCurrentMonth: boolean
+  availableMonths: { value: string; label: string; isCurrent?: boolean }[]
   cashAvailable: number
   pendingFunds: number
   stockInventoryValue: number
+  stockInventoryCost: number
+  stockUnitsCount: number
   totalRecordedAssets: number
-  // Cash Reconciliation
   openingCash: number
   inflowItems: InflowItem[]
   totalCashReceived: number
+  totalSubscriptions: number
   outflowItems: OutflowItem[]
   totalCashOutflows: number
   netCashFlow: number
-  // Receivables
-  unbankedFunds: UnbankedFundItem[]
+  paymentMethodBreakdown: { method: string; amount: number }[]
+  expenseCategoryBreakdown: { category: string; amount: number }[]
   pendingInvoices: PendingInvoiceItem[]
-  // Trading P&L
-  trading: TradingPerformance
+  trading: {
+    grossRevenue: number
+    totalCOGS: number
+    grossProfit: number
+    grossMargin: number
+    operatingExpenses: number
+    netProfit: number
+    netMargin: number
+    invoicesCount: number
+    collectionRate: number
+  }
+  pipeline: {
+    totalQuotes: number
+    totalQuotedValue: number
+    unconfirmedCount: number
+    awaitingStockCount: number
+    stockReadyCount: number
+    convertedCount: number
+    conversionRate: number
+  }
+  inventoryAudit: {
+    inboundUnits: number
+    outboundUnits: number
+    returnedUnits: number
+    adjustmentUnits: number
+    shrinkageValue: number
+    movementsCount: number
+    stockTakes: StockTakeSummary[]
+  }
   topProducts: TopProductItem[]
   actionPoints: ActionPointItem[]
 }
 
 export default function ReconciliationReportPage() {
-  const [selectedMonth, setSelectedMonth] = useState('2026-10')
+  const [selectedMonth, setSelectedMonth] = useState(() => format(new Date(), 'yyyy-MM'))
   const [data, setData] = useState<ReconciliationData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [showAddAction, setShowAddAction] = useState(false)
+  const [newActionTitle, setNewActionTitle] = useState('')
+  const [newActionAmount, setNewActionAmount] = useState('')
+  const [newActionPerson, setNewActionPerson] = useState('')
 
-  const loadData = async (month: string) => {
+  const loadData = useCallback(async (month: string) => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/reconciliation?month=${month}`)
+      const res = await fetch(`/api/reconciliation?month=${month}`, { cache: 'no-store' })
       const json = await res.json()
       if (json.data) {
         setData(json.data)
@@ -114,11 +139,11 @@ export default function ReconciliationReportPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadData(selectedMonth)
-  }, [selectedMonth])
+  }, [selectedMonth, loadData])
 
   const toggleAction = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === 'COMPLETED' ? 'PENDING' : 'COMPLETED'
@@ -136,95 +161,121 @@ export default function ReconciliationReportPage() {
     }
   }
 
+  const handleAddAction = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newActionTitle.trim()) return
+    try {
+      const res = await fetch('/api/reconciliation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newActionTitle.trim(),
+          amount: parseFloat(newActionAmount) || 0,
+          person: newActionPerson.trim() || undefined,
+          category: 'OPERATIONAL',
+        }),
+      })
+      if (!res.ok) throw new Error()
+      toast('Audit action item added')
+      setNewActionTitle('')
+      setNewActionAmount('')
+      setNewActionPerson('')
+      setShowAddAction(false)
+      loadData(selectedMonth)
+    } catch {
+      toast('Failed to add action item', 'error')
+    }
+  }
+
   const exportCSV = () => {
     if (!data) return
     const lines: string[] = []
     lines.push(`PODMYTH MEDICAL APPAREL & DIAGNOSTIC GEAR`)
-    lines.push(`MONTHLY FINANCIAL RECONCILIATION & FUND AUDIT REPORT - ${data.monthLabel.toUpperCase()}`)
+    lines.push(`MONTHLY FINANCIAL & INVENTORY AUDIT - ${data.monthLabel.toUpperCase()}`)
     lines.push(`Generated: ${new Date().toISOString()}`)
     lines.push(``)
-    lines.push(`1. EXECUTIVE FUND STANDPOINT`)
+    lines.push(`1. CONSOLIDATED ASSET STANDPOINT`)
     lines.push(`Metric,Amount (USD)`)
+    lines.push(`Opening Cash Balance,${data.openingCash.toFixed(2)}`)
     lines.push(`Closing Physical Cash Available,${data.cashAvailable.toFixed(2)}`)
-    lines.push(`Total Outstanding Pending Funds (AR + Cash-in),${data.pendingFunds.toFixed(2)}`)
-    lines.push(`Total Available Stock Inventory Valuation,${data.stockInventoryValue.toFixed(2)}`)
-    lines.push(`TOTAL CONSOLIDATED RECORDED ASSETS,${data.totalRecordedAssets.toFixed(2)}`)
+    lines.push(`Outstanding Pending Receivables,${data.pendingFunds.toFixed(2)}`)
+    lines.push(`Stock Inventory Valuation (Selling),${data.stockInventoryValue.toFixed(2)}`)
+    lines.push(`Stock Inventory Valuation (Cost),${data.stockInventoryCost.toFixed(2)}`)
+    lines.push(`TOTAL RECORDED ASSETS,${data.totalRecordedAssets.toFixed(2)}`)
     lines.push(``)
-    lines.push(`2. CASH INFLOWS (RECEIPTS)`)
-    lines.push(`Source,Amount (USD),Payment Method,Date`)
+    lines.push(`2. TRADING P&L & COLLECTION`)
+    lines.push(`Gross Billed Revenue,${data.trading.grossRevenue.toFixed(2)}`)
+    lines.push(`Cost of Goods Sold (COGS),${data.trading.totalCOGS.toFixed(2)}`)
+    lines.push(`Gross Profit,${data.trading.grossProfit.toFixed(2)}`)
+    lines.push(`Operating Expenses,${data.trading.operatingExpenses.toFixed(2)}`)
+    lines.push(`Net Profit,${data.trading.netProfit.toFixed(2)}`)
+    lines.push(`Collection Rate %,${data.trading.collectionRate.toFixed(1)}%`)
+    lines.push(``)
+    lines.push(`3. QUOTATION & ORDER PIPELINE`)
+    lines.push(`Quotes Issued,${data.pipeline.totalQuotes}`)
+    lines.push(`Unconfirmed Quotes,${data.pipeline.unconfirmedCount}`)
+    lines.push(`Confirmed Awaiting Stock (TANC),${data.pipeline.awaitingStockCount}`)
+    lines.push(`Stock Ready to Invoice,${data.pipeline.stockReadyCount}`)
+    lines.push(`Converted to Invoice,${data.pipeline.convertedCount}`)
+    lines.push(``)
+    lines.push(`4. INVENTORY MOVEMENTS`)
+    lines.push(`Inbound Units,${data.inventoryAudit.inboundUnits}`)
+    lines.push(`Outbound Units Sold,${data.inventoryAudit.outboundUnits}`)
+    lines.push(`Returned Units,${data.inventoryAudit.returnedUnits}`)
+    lines.push(`Net Adjustments,${data.inventoryAudit.adjustmentUnits}`)
+    lines.push(`Shrinkage Loss,${data.inventoryAudit.shrinkageValue.toFixed(2)}`)
+    lines.push(``)
+    lines.push(`5. CASH INFLOWS (PAYMENTS)`)
+    lines.push(`Source,Amount (USD),Method,Date`)
     data.inflowItems.forEach(i => {
       lines.push(`"${i.source}",${i.amount.toFixed(2)},"${i.method || 'CASH'}","${i.date || ''}"`)
     })
-    lines.push(`Total Cash Received,${data.totalCashReceived.toFixed(2)}`)
     lines.push(``)
-    lines.push(`3. CASH OUTFLOWS (DISBURSEMENTS)`)
+    lines.push(`6. CASH OUTFLOWS (EXPENSES)`)
     lines.push(`Description,Category,Amount (USD),Date`)
     data.outflowItems.forEach(o => {
       lines.push(`"${o.description}","${o.category}",${o.amount.toFixed(2)},"${o.date || ''}"`)
     })
-    lines.push(`Total Cash Outflows,${data.totalCashOutflows.toFixed(2)}`)
-    lines.push(``)
-    lines.push(`4. OUTSTANDING PENDING RECEIVABLES`)
-    lines.push(`Client Name,Invoice #,Issue Date,Total Billed,Amount Paid,Pending Balance,Status`)
-    data.pendingInvoices.forEach(inv => {
-      lines.push(`"${inv.clientName}","${inv.refNumber}","${inv.issueDate}",${inv.total.toFixed(2)},${inv.paid.toFixed(2)},${inv.pending.toFixed(2)},"${inv.status}"`)
-    })
-    data.unbankedFunds.forEach(u => {
-      lines.push(`"${u.description}","N/A","N/A",${u.amount.toFixed(2)},0.00,${u.amount.toFixed(2)},"${u.status}"`)
-    })
-    lines.push(``)
-    lines.push(`5. MONTHLY TRADING P&L STANDPOINT`)
-    lines.push(`Gross Billed Revenue,${data.trading.grossRevenue.toFixed(2)}`)
-    lines.push(`Direct Cost of Goods Sold (COGS),${data.trading.totalCOGS.toFixed(2)}`)
-    lines.push(`Gross Trading Profit,${data.trading.grossProfit.toFixed(2)}`)
-    lines.push(`Gross Trading Margin %,${data.trading.grossMargin.toFixed(1)}%`)
-    lines.push(`Operational Overhead Expenses,${data.trading.operatingExpenses.toFixed(2)}`)
-    lines.push(`Net Operating Profit,${data.trading.netProfit.toFixed(2)}`)
-    lines.push(`Net Margin %,${data.trading.netMargin.toFixed(1)}%`)
 
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `PodMyth-Financial-Audit-${data.month}.csv`
+    a.download = `PodMyth-Monthly-Audit-${data.month}.csv`
     a.click()
     URL.revokeObjectURL(url)
     toast('Audit CSV downloaded successfully')
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-6xl mx-auto space-y-6">
-      {/* Action & Filter Header */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E5] pb-5">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black text-[#111111] tracking-tight uppercase">
-              Financial Reconciliation & Audit Engine
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-[22px] font-bold text-[#1d1d1f] tracking-tight">
+              Monthly Financial &amp; Operations Audit
             </h1>
-            {data?.isOfficialOctober && (
-              <span className="text-[10px] font-black uppercase tracking-wider bg-[#C62828] text-white px-2 py-0.5">
-                OFFICIAL OCTOBER AUDIT
-              </span>
+            {data?.isCurrentMonth && (
+              <span className="badge-pending">Current Month</span>
             )}
           </div>
-          <p className="text-xs text-gray-500 mt-1 font-medium">
-            Dynamic Monthly Fund Standpoint, Cash Inflows/Outflows, Verified Assets, and P&L Reconciliation
+          <p className="text-[13px] text-[#6e6e73] mt-0.5">
+            Live reconciliation across Invoices, Quotations, Cash Receipts, Expenses, and Inventory
           </p>
         </div>
 
-        {/* Month Selector & Controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-[#F8F9FA] border border-[#E5E5E5] px-3 py-1.5 rounded">
-            <Calendar size={14} className="text-gray-500" />
-            <span className="text-xs font-bold text-[#111111] uppercase tracking-wider">Audit Period:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 bg-white border border-[#E8E8ED] px-3 py-2 rounded-[10px] shadow-sm">
+            <Calendar size={14} className="text-[#6e6e73]" />
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-xs font-bold text-[#111111] border-none focus:outline-none cursor-pointer"
+              className="bg-transparent text-[13px] font-semibold text-[#1d1d1f] border-none focus:outline-none cursor-pointer"
             >
               {data?.availableMonths?.map(m => (
                 <option key={m.value} value={m.value}>
-                  {m.label} {m.isOfficial ? '(Official Report)' : ''}
+                  {m.label} {m.isCurrent ? '(Current)' : ''}
                 </option>
               ))}
             </select>
@@ -233,507 +284,380 @@ export default function ReconciliationReportPage() {
           <button
             onClick={exportCSV}
             disabled={!data || loading}
-            className="btn-secondary text-xs flex items-center gap-1.5"
-            title="Download CSV for Excel or Google Sheets"
+            className="btn-secondary text-xs"
           >
-            <FileSpreadsheet size={13} className="text-green-700" /> Export CSV
+            <FileSpreadsheet size={14} /> Export CSV
           </button>
 
           <button
             onClick={() => window.print()}
             disabled={!data || loading}
-            className="btn-primary text-xs flex items-center gap-1.5 bg-[#111111] hover:bg-black text-white"
+            className="btn-primary text-xs"
           >
-            <Printer size={13} /> Print / Save PDF
+            <Printer size={14} /> Print / PDF
           </button>
         </div>
       </div>
 
       {loading && (
-        <div className="p-12 text-center text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">
-          Loading {selectedMonth} reconciliation audit statement...
+        <div className="card p-12 text-center text-xs font-semibold text-[#6e6e73] uppercase tracking-wider">
+          Auditing {selectedMonth} records…
         </div>
       )}
 
       {data && !loading && (
         <>
-          {/* Top 4 KPI Pillar Cards (Internal View & Screen View) */}
-          <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-[#E5E5E5] p-5 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-1">
-                Closing Cash Available
-              </span>
-              <p className="text-2xl font-black text-[#111111] tabular-nums">
+          {/* 1. 4-Pillar Asset Standpoint */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="stat-card">
+              <p className="label mb-2">Closing Cash Position</p>
+              <p className="text-[26px] font-bold text-[#1d1d1f] tabular-nums leading-none">
                 {formatCurrency(data.cashAvailable)}
               </p>
-              <span className="text-[10px] font-bold text-gray-500 mt-1 block">
-                Physical funds at month close
-              </span>
+              <p className="text-[12px] text-[#aeaeb2] mt-2">
+                Open {formatCurrency(data.openingCash)} · Net {data.netCashFlow >= 0 ? '+' : ''}{formatCurrency(data.netCashFlow)}
+              </p>
             </div>
 
-            <div className="bg-white border border-[#E5E5E5] p-5 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-1">
-                Total Pending Funds
-              </span>
-              <p className="text-2xl font-black text-[#C62828] tabular-nums">
+            <div className="stat-card">
+              <p className="label mb-2">Pending Receivables</p>
+              <p className="text-[26px] font-bold text-[#C62828] tabular-nums leading-none">
                 {formatCurrency(data.pendingFunds)}
               </p>
-              <span className="text-[10px] font-bold text-gray-500 mt-1 block">
-                {data.pendingInvoices.length} invoices + unbanked cash
-              </span>
+              <p className="text-[12px] text-[#aeaeb2] mt-2">
+                {data.pendingInvoices.length} unpaid/partial invoice{data.pendingInvoices.length === 1 ? '' : 's'}
+              </p>
             </div>
 
-            <div className="bg-white border border-[#E5E5E5] p-5 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-1">
-                Stock Inventory Value
-              </span>
-              <p className="text-2xl font-black text-[#111111] tabular-nums">
+            <div className="stat-card">
+              <p className="label mb-2">Live Stock Valuation</p>
+              <p className="text-[26px] font-bold text-[#1d1d1f] tabular-nums leading-none">
                 {formatCurrency(data.stockInventoryValue)}
               </p>
-              <span className="text-[10px] font-bold text-gray-500 mt-1 block">
-                Physical shop stock at unit cost
-              </span>
+              <p className="text-[12px] text-[#aeaeb2] mt-2">
+                {data.stockUnitsCount} units · Cost {formatCurrency(data.stockInventoryCost)}
+              </p>
             </div>
 
-            <div className="bg-[#111111] text-white p-5 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-300 block mb-1">
-                Total Recorded Assets
-              </span>
-              <p className="text-2xl font-black text-white tabular-nums">
+            <div className="stat-card" style={{ background: '#1d1d1f' }}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] mb-2" style={{ color: '#8e8e93' }}>
+                Total Consolidated Assets
+              </p>
+              <p className="text-[26px] font-bold tabular-nums leading-none text-white">
                 {formatCurrency(data.totalRecordedAssets)}
               </p>
-              <span className="text-[10px] font-bold text-red-400 mt-1 block">
-                Cash + Pending Funds + Stock
-              </span>
+              <p className="text-[12px] mt-2" style={{ color: '#8e8e93' }}>
+                Cash + Receivables + Stock
+              </p>
             </div>
           </div>
 
-          {/* MAIN PRINTABLE A4 AUDIT STATEMENT */}
-          <div className="bg-white border border-[#E5E5E5] p-8 lg:p-12 shadow-sm print:border-0 print:p-0 space-y-8">
-            {/* Document Title Header */}
-            <div className="text-center pb-6 border-b-2 border-[#111111]">
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-3xl font-black text-[#C62828] tracking-widest uppercase">
-                  PODMERCH
-                </span>
-                <span className="text-xs font-black bg-[#111111] text-white px-2 py-0.5 uppercase tracking-widest">
-                  AUDIT
-                </span>
+          {/* 2. Trading P&L + Quotation Pipeline + Inventory Audit */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* Trading P&L */}
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E8E8ED]">
+                <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Trading P&amp;L ({data.monthLabel})</h2>
+                <Link href="/finance/pl" className="text-xs text-[#C62828] font-semibold hover:underline">
+                  Full P&amp;L →
+                </Link>
               </div>
-              <h2 className="text-xl font-black text-[#111111] mt-2 tracking-tight uppercase">
-                End of {data.monthLabel} Financial Reconciliation Report
-              </h2>
-              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">
-                PodMyth Medical Apparel & Diagnostic Gear Operations • Standpoint of Funds Statement
-              </p>
-            </div>
-
-            {/* SECTION 1: STOCK INVENTORY */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  1. Stock Inventory Valuation
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  At Retail Selling Price
-                </span>
-              </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <thead>
-                  <tr className="bg-[#111111] text-white">
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider">Description</th>
-                    <th className="py-2.5 px-4 text-right font-bold uppercase tracking-wider w-44">Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-[#E5E5E5]">
-                    <td className="py-3 px-4 font-bold text-[#111111]">
-                      Total Available Stock (Physical Retail Shop Inventory)
-                    </td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-sm text-[#111111]">
-                      {formatCurrency(data.stockInventoryValue)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 2: CASH INFLOWS */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  2. Cash Inflows (Receipts)
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  {data.inflowItems.length} Transactions
-                </span>
-              </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <thead>
-                  <tr className="bg-[#111111] text-white">
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider">Source / Client</th>
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider hidden sm:table-cell">Method / Ref</th>
-                    <th className="py-2.5 px-4 text-right font-bold uppercase tracking-wider w-44">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E5E5]">
-                  {data.inflowItems.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-[#F8F9FA]">
-                      <td className="py-2.5 px-4 font-semibold text-[#111111]">{item.source}</td>
-                      <td className="py-2.5 px-4 text-gray-500 text-[11px] font-medium hidden sm:table-cell">
-                        {item.method || 'USD_CASH'} {item.date ? `• ${item.date}` : ''}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-[#111111]">
-                        {formatCurrency(item.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="bg-red-50/70 border-t-2 border-[#111111]">
-                    <td className="py-3 px-4 font-black uppercase tracking-wider text-[#C62828]">Total Cash Received</td>
-                    <td className="py-3 px-4 hidden sm:table-cell"></td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-sm text-[#C62828]">
-                      {formatCurrency(data.totalCashReceived)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 3: CASH OUTFLOWS */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  3. Cash Outflows (Operational Disbursements)
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  {data.outflowItems.length} Expenses
-                </span>
-              </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <thead>
-                  <tr className="bg-[#111111] text-white">
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider">Description</th>
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider hidden sm:table-cell">Category</th>
-                    <th className="py-2.5 px-4 text-right font-bold uppercase tracking-wider w-44">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E5E5]">
-                  {data.outflowItems.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-[#F8F9FA]">
-                      <td className="py-2.5 px-4 font-semibold text-[#111111]">{item.description}</td>
-                      <td className="py-2.5 px-4 text-gray-500 text-[11px] font-medium uppercase hidden sm:table-cell">
-                        {item.category}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-[#111111]">
-                        {formatCurrency(item.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="bg-red-50/70 border-t-2 border-[#111111]">
-                    <td className="py-3 px-4 font-black uppercase tracking-wider text-[#C62828]">Total Cash Outflows</td>
-                    <td className="py-3 px-4 hidden sm:table-cell"></td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-sm text-[#C62828]">
-                      {formatCurrency(data.totalCashOutflows)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 4: ACTUAL CASH POSITION */}
-            <div className="border border-[#111111] bg-[#F8F9FA] p-5">
-              <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider mb-2">
-                4. Actual Cash Position
-              </h3>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="text-base font-black text-[#111111] uppercase tracking-wide">
-                    Closing Cash Balance: <span className="bg-[#111111] text-white px-2.5 py-1 text-lg font-black ml-1">{formatCurrency(data.cashAvailable)}</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2 font-medium">
-                    Calculated as Total Received ({formatCurrency(data.totalCashReceived)}) minus Total Outflows ({formatCurrency(data.totalCashOutflows)}).
-                  </p>
+              <div className="space-y-2 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Billed Revenue ({data.trading.invoicesCount} inv)</span>
+                  <span className="font-semibold tabular-nums">{formatCurrency(data.trading.grossRevenue)}</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">Net Period Movement</span>
-                  <span className={`text-lg font-black tabular-nums ${data.netCashFlow >= 0 ? 'text-[#111111]' : 'text-[#C62828]'}`}>
-                    {data.netCashFlow >= 0 ? '+' : ''}{formatCurrency(data.netCashFlow)}
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Cost of Goods Sold</span>
+                  <span className="font-semibold tabular-nums text-[#C62828]">-{formatCurrency(data.trading.totalCOGS)}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#F5F5F7]">
+                  <span className="font-semibold">Gross Profit ({formatPercent(data.trading.grossMargin)})</span>
+                  <span className="font-bold tabular-nums">{formatCurrency(data.trading.grossProfit)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Operating Expenses</span>
+                  <span className="font-semibold tabular-nums text-[#C62828]">-{formatCurrency(data.trading.operatingExpenses)}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#E8E8ED]">
+                  <span className="font-bold text-[#1d1d1f]">Net Profit ({formatPercent(data.trading.netMargin)})</span>
+                  <span className={`font-bold tabular-nums ${data.trading.netProfit < 0 ? 'text-[#C62828]' : 'text-[#1d1d1f]'}`}>
+                    {formatCurrency(data.trading.netProfit)}
                   </span>
                 </div>
+                <div className="flex justify-between text-xs pt-2 border-t border-[#F5F5F7]">
+                  <span className="text-[#6e6e73]">Cash Collection Efficiency</span>
+                  <span className="font-semibold tabular-nums">{formatPercent(data.trading.collectionRate)}</span>
+                </div>
               </div>
             </div>
 
-            {/* SECTION 5: OUTSTANDING PAYMENTS & FUNDS */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  5. Outstanding Payments and Funds
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  Not yet part of physical cash balance
-                </span>
+            {/* Quotation & Order Pipeline */}
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E8E8ED]">
+                <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Quotation Pipeline</h2>
+                <Link href="/quotations" className="text-xs text-[#C62828] font-semibold hover:underline">
+                  Quotes →
+                </Link>
               </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <thead>
-                  <tr className="bg-[#111111] text-white">
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider">Description / Client</th>
-                    <th className="py-2.5 px-4 text-left font-bold uppercase tracking-wider hidden sm:table-cell">Reference / Date</th>
-                    <th className="py-2.5 px-4 text-right font-bold uppercase tracking-wider w-36">Amount</th>
-                    <th className="py-2.5 px-4 text-center font-bold uppercase tracking-wider w-32">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E5E5]">
-                  {/* Unbanked mobile money / internal cash held */}
-                  {data.unbankedFunds.map((u, idx) => (
-                    <tr key={`u-${idx}`} className="hover:bg-[#F8F9FA]">
-                      <td className="py-2.5 px-4 font-bold text-[#111111]">{u.description}</td>
-                      <td className="py-2.5 px-4 text-gray-500 text-[11px] hidden sm:table-cell">Internal Reserve</td>
-                      <td className="py-2.5 px-4 text-right font-black tabular-nums text-[#111111]">
-                        {formatCurrency(u.amount)}
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-[#C62828] bg-white border border-[#C62828] px-2 py-0.5">
-                          {u.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {/* Client Unpaid Invoices */}
-                  {data.pendingInvoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-[#F8F9FA]">
-                      <td className="py-2.5 px-4 font-bold text-[#111111]">
-                        {inv.clientName} – Outstanding Payment
-                      </td>
-                      <td className="py-2.5 px-4 text-gray-500 text-[11px] hidden sm:table-cell">
-                        {inv.refNumber} • {inv.issueDate}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-black tabular-nums text-[#C62828]">
-                        {formatCurrency(inv.pending)}
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-[#C62828] bg-red-100 px-2 py-0.5">
-                          PENDING
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-
-                  <tr className="bg-red-50/70 border-t-2 border-[#111111]">
-                    <td className="py-3 px-4 font-black uppercase tracking-wider text-[#C62828]">Total Pending Funds</td>
-                    <td className="py-3 px-4 hidden sm:table-cell"></td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-sm text-[#C62828]">
-                      {formatCurrency(data.pendingFunds)}
-                    </td>
-                    <td className="py-3 px-4 text-center text-[10px] font-black text-gray-400 uppercase">
-                      RECEIVABLES
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 6: CONSOLIDATED FINANCIAL POSITION */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  6. Consolidated Financial Position
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  {data.monthLabel} Closing Position Summary
-                </span>
-              </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <tbody className="divide-y divide-[#E5E5E5]">
-                  <tr>
-                    <td className="py-2.5 px-4 font-medium text-gray-800">Cash available</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#111111] w-44">
-                      {formatCurrency(data.cashAvailable)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-4 font-medium text-gray-800">Pending funds</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#C62828] w-44">
-                      {formatCurrency(data.pendingFunds)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-4 font-medium text-gray-800">Stock available</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#111111] w-44">
-                      {formatCurrency(data.stockInventoryValue)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[#111111] text-white">
-                    <td className="py-3 px-4 font-black uppercase tracking-wider">Total Recorded Assets</td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-base text-white w-44">
-                      {formatCurrency(data.totalRecordedAssets)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 7: MONTHLY TRADING P&L STANDPOINT */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  7. Monthly Trading Performance & Profitability
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  {data.trading.invoicesCount} Invoices Issued
-                </span>
-              </div>
-              <table className="w-full text-xs border border-[#E5E5E5]">
-                <tbody className="divide-y divide-[#E5E5E5]">
-                  <tr>
-                    <td className="py-2.5 px-4 font-semibold text-gray-800">Gross Sales Billed Revenue</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#111111] w-44">
-                      {formatCurrency(data.trading.grossRevenue)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-4 font-semibold text-gray-800">Less: Direct Cost of Goods Sold (Unit Buying Costs)</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#C62828] w-44">
-                      -{formatCurrency(data.trading.totalCOGS)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[#F8F9FA]">
-                    <td className="py-2.5 px-4 font-black uppercase tracking-wider text-[#111111]">
-                      Gross Trading Profit ({formatPercent(data.trading.grossMargin)} Margin)
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-black tabular-nums text-sm text-[#111111] w-44">
-                      {formatCurrency(data.trading.grossProfit)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-4 font-semibold text-gray-800">Less: Operating Overhead Expenses</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-[#C62828] w-44">
-                      -{formatCurrency(data.trading.operatingExpenses)}
-                    </td>
-                  </tr>
-                  <tr className="bg-red-50/70 border-t-2 border-[#111111]">
-                    <td className="py-3 px-4 font-black uppercase tracking-wider text-[#C62828]">
-                      Net Operating Profit ({formatPercent(data.trading.netMargin)} Net Margin)
-                    </td>
-                    <td className="py-3 px-4 text-right font-black tabular-nums text-base text-[#C62828] w-44">
-                      {formatCurrency(data.trading.netProfit)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* SECTION 8: TOP MOVING PRODUCTS */}
-            {data.topProducts.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                    8. Product Volume & Revenue Movement
-                  </h3>
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                    Top Moving SKUs
+              <div className="space-y-2 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Quotes Issued</span>
+                  <span className="font-semibold tabular-nums">
+                    {data.pipeline.totalQuotes} ({formatCurrency(data.pipeline.totalQuotedValue)})
                   </span>
                 </div>
-                <table className="w-full text-xs border border-[#E5E5E5]">
-                  <thead>
-                    <tr className="bg-[#111111] text-white">
-                      <th className="py-2 px-3 text-left font-bold uppercase tracking-wider">Product Description</th>
-                      <th className="py-2 px-3 text-center font-bold uppercase tracking-wider w-20">Units</th>
-                      <th className="py-2 px-3 text-right font-bold uppercase tracking-wider w-28">Revenue</th>
-                      <th className="py-2 px-3 text-right font-bold uppercase tracking-wider w-28">Net Margin</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E5E5]">
-                    {data.topProducts.slice(0, 6).map((tp, idx) => (
-                      <tr key={idx} className="hover:bg-[#F8F9FA]">
-                        <td className="py-2 px-3 font-semibold text-[#111111]">{tp.name}</td>
-                        <td className="py-2 px-3 text-center font-bold tabular-nums">{tp.unitsSold}</td>
-                        <td className="py-2 px-3 text-right font-semibold tabular-nums">{formatCurrency(tp.revenue)}</td>
-                        <td className="py-2 px-3 text-right font-black tabular-nums text-[#C62828]">
-                          {formatCurrency(tp.profit)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Unconfirmed (Pending Client)</span>
+                  <span className="font-semibold tabular-nums">{data.pipeline.unconfirmedCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Confirmed · Awaiting TANC Stock</span>
+                  <span className="font-semibold tabular-nums text-[#C62828]">{data.pipeline.awaitingStockCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Confirmed · Stock Ready</span>
+                  <span className="font-semibold tabular-nums">{data.pipeline.stockReadyCount}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#E8E8ED]">
+                  <span className="font-bold text-[#1d1d1f]">Converted to Invoice</span>
+                  <span className="font-bold tabular-nums">{data.pipeline.convertedCount}</span>
+                </div>
+                <div className="flex justify-between text-xs pt-2 border-t border-[#F5F5F7]">
+                  <span className="text-[#6e6e73]">Quote Confirmation Rate</span>
+                  <span className="font-semibold tabular-nums">{formatPercent(data.pipeline.conversionRate)}</span>
+                </div>
               </div>
-            )}
+            </div>
 
-            {/* SECTION 9: OUTSTANDING ACTION POINTS & RECOVERY CHECKLIST */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-black text-[#C62828] uppercase tracking-wider">
-                  9. Outstanding Action Points & Fund Recovery Checklist
-                </h3>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  Click to mark resolved
-                </span>
+            {/* Inventory & Stock Take Audit */}
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E8E8ED]">
+                <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Inventory &amp; Stock Take Audit</h2>
+                <Link href="/inventory/stocktake" className="text-xs text-[#C62828] font-semibold hover:underline">
+                  Stock Take →
+                </Link>
               </div>
-              <div className="border border-[#E5E5E5] divide-y divide-[#E5E5E5]">
-                {data.actionPoints.map((ap) => {
-                  const isDone = ap.status === 'COMPLETED'
-                  return (
-                    <div
-                      key={ap.id}
-                      onClick={() => toggleAction(ap.id, ap.status)}
-                      className={`p-3.5 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                        isDone ? 'bg-gray-50 opacity-60' : 'hover:bg-[#F8F9FA]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${
-                            isDone ? 'bg-[#111111] border-[#111111] text-white' : 'border-[#111111] bg-white'
-                          }`}
-                        >
-                          {isDone && <Check size={12} strokeWidth={3} />}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-bold ${isDone ? 'line-through text-gray-400' : 'text-[#111111]'}`}>
-                            ● {ap.title}
-                          </p>
-                          {ap.notes && (
-                            <p className="text-[11px] text-gray-500 mt-0.5 font-medium">{ap.notes}</p>
-                          )}
-                        </div>
+              <div className="space-y-2 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Inbound Received</span>
+                  <span className="font-semibold tabular-nums">+{data.inventoryAudit.inboundUnits} units</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Outbound Sold</span>
+                  <span className="font-semibold tabular-nums text-[#C62828]">-{data.inventoryAudit.outboundUnits} units</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Returned / Void Restored</span>
+                  <span className="font-semibold tabular-nums">+{data.inventoryAudit.returnedUnits} units</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6e6e73]">Stock Take Net Adjustments</span>
+                  <span className="font-semibold tabular-nums">
+                    {data.inventoryAudit.adjustmentUnits > 0 ? `+${data.inventoryAudit.adjustmentUnits}` : data.inventoryAudit.adjustmentUnits} units
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#E8E8ED]">
+                  <span className="font-bold text-[#1d1d1f]">Shrinkage Loss (Cost)</span>
+                  <span className={`font-bold tabular-nums ${data.inventoryAudit.shrinkageValue > 0 ? 'text-[#C62828]' : 'text-[#1d1d1f]'}`}>
+                    {formatCurrency(data.inventoryAudit.shrinkageValue)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-xs pt-2 border-t border-[#F5F5F7]">
+                  <span className="text-[#6e6e73]">Stock Takes Logged</span>
+                  <span className="font-semibold tabular-nums">{data.inventoryAudit.stockTakes.length}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Cash Inflows vs Cash Outflows */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Inflows */}
+            <div className="card p-0 overflow-hidden">
+              <div className="px-5 py-4 flex items-center justify-between border-b border-[#E8E8ED]">
+                <div className="flex items-center gap-2">
+                  <ArrowDownLeft size={16} className="text-[#1d1d1f]" />
+                  <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Cash Inflows ({data.inflowItems.length})</h2>
+                </div>
+                <span className="text-[14px] font-bold tabular-nums">{formatCurrency(data.totalCashReceived)}</span>
+              </div>
+              {data.paymentMethodBreakdown.length > 0 && (
+                <div className="px-5 py-2.5 bg-[#F5F5F7] border-b border-[#E8E8ED] flex flex-wrap gap-3 text-xs">
+                  {data.paymentMethodBreakdown.map(m => (
+                    <span key={m.method} className="text-[#6e6e73]">
+                      <strong className="text-[#1d1d1f]">{m.method.replace('_', ' ')}:</strong> {formatCurrency(m.amount)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="divide-y divide-[#F5F5F7] max-h-72 overflow-y-auto">
+                {data.inflowItems.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-[#aeaeb2]">No cash payments recorded in {data.monthLabel}.</p>
+                ) : (
+                  data.inflowItems.map((item, idx) => (
+                    <div key={idx} className="px-5 py-3 flex items-center justify-between text-[13px]">
+                      <div>
+                        <p className="font-medium text-[#1d1d1f]">{item.source}</p>
+                        <p className="text-[11px] text-[#6e6e73]">{item.date} · {(item.method || 'CASH').replace('_', ' ')}</p>
                       </div>
+                      <span className="font-semibold tabular-nums text-[#1d1d1f]">+{formatCurrency(item.amount)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
 
-                      <div className="text-right shrink-0">
-                        {ap.amount > 0 && (
-                          <span className={`text-xs font-black tabular-nums block ${isDone ? 'text-gray-400' : 'text-[#C62828]'}`}>
-                            {formatCurrency(Number(ap.amount))}
+            {/* Outflows */}
+            <div className="card p-0 overflow-hidden">
+              <div className="px-5 py-4 flex items-center justify-between border-b border-[#E8E8ED]">
+                <div className="flex items-center gap-2">
+                  <ArrowUpRight size={16} className="text-[#C62828]" />
+                  <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Operating Outflows ({data.outflowItems.length})</h2>
+                </div>
+                <span className="text-[14px] font-bold tabular-nums text-[#C62828]">{formatCurrency(data.totalCashOutflows)}</span>
+              </div>
+              {data.expenseCategoryBreakdown.length > 0 && (
+                <div className="px-5 py-2.5 bg-[#F5F5F7] border-b border-[#E8E8ED] flex flex-wrap gap-3 text-xs">
+                  {data.expenseCategoryBreakdown.map(c => (
+                    <span key={c.category} className="text-[#6e6e73]">
+                      <strong className="text-[#1d1d1f]">{c.category}:</strong> {formatCurrency(c.amount)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="divide-y divide-[#F5F5F7] max-h-72 overflow-y-auto">
+                {data.outflowItems.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-[#aeaeb2]">No operating expenses recorded in {data.monthLabel}.</p>
+                ) : (
+                  data.outflowItems.map((item, idx) => (
+                    <div key={idx} className="px-5 py-3 flex items-center justify-between text-[13px]">
+                      <div>
+                        <p className="font-medium text-[#1d1d1f]">{item.description}</p>
+                        <p className="text-[11px] text-[#6e6e73]">{item.date} · {item.category}</p>
+                      </div>
+                      <span className="font-semibold tabular-nums text-[#C62828]">-{formatCurrency(item.amount)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Pending Receivables + Action Points */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Pending Receivables */}
+            <div className="card p-0 overflow-hidden">
+              <div className="px-5 py-4 flex items-center justify-between border-b border-[#E8E8ED]">
+                <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Outstanding Client Receivables</h2>
+                <Link href="/invoices" className="text-xs text-[#C62828] font-semibold hover:underline">
+                  All Invoices →
+                </Link>
+              </div>
+              <div className="divide-y divide-[#F5F5F7]">
+                {data.pendingInvoices.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-[#aeaeb2]">All invoices settled as of {data.monthLabel}.</p>
+                ) : (
+                  data.pendingInvoices.map(inv => (
+                    <Link
+                      key={inv.id}
+                      href={`/invoices/${inv.id}`}
+                      className="px-5 py-3 flex items-center justify-between hover:bg-[#FAFAFA] transition-colors"
+                    >
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#1d1d1f]">{inv.clientName}</p>
+                        <p className="text-[11px] text-[#6e6e73]">{inv.refNumber} · {inv.issueDate}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[13px] font-bold text-[#C62828] tabular-nums">{formatCurrency(inv.pending)}</p>
+                        <p className="text-[10px] text-[#aeaeb2] tabular-nums">of {formatCurrency(inv.total)}</p>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Action Points */}
+            <div className="card p-0 overflow-hidden">
+              <div className="px-5 py-4 flex items-center justify-between border-b border-[#E8E8ED]">
+                <h2 className="text-[14px] font-semibold text-[#1d1d1f]">Audit Action Points</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddAction(!showAddAction)}
+                  className="btn-secondary text-xs py-1 px-2.5"
+                >
+                  <Plus size={13} /> Add Item
+                </button>
+              </div>
+
+              {showAddAction && (
+                <form onSubmit={handleAddAction} className="p-4 bg-[#F5F5F7] border-b border-[#E8E8ED] space-y-2">
+                  <input
+                    className="input text-xs"
+                    placeholder="Action item title (e.g. Follow up St John balance)..."
+                    value={newActionTitle}
+                    onChange={e => setNewActionTitle(e.target.value)}
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      className="input text-xs"
+                      placeholder="Amount ($)"
+                      value={newActionAmount}
+                      onChange={e => setNewActionAmount(e.target.value)}
+                    />
+                    <input
+                      className="input text-xs"
+                      placeholder="Person / Client"
+                      value={newActionPerson}
+                      onChange={e => setNewActionPerson(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setShowAddAction(false)} className="btn-ghost text-xs">Cancel</button>
+                    <button type="submit" className="btn-primary text-xs">Save Action</button>
+                  </div>
+                </form>
+              )}
+
+              <div className="divide-y divide-[#F5F5F7]">
+                {data.actionPoints.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-[#aeaeb2]">No audit action points logged.</p>
+                ) : (
+                  data.actionPoints.map(act => {
+                    const done = act.status === 'COMPLETED'
+                    return (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => toggleAction(act.id, act.status)}
+                        className="w-full text-left px-5 py-3 flex items-center justify-between hover:bg-[#FAFAFA] transition-colors"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          {done ? (
+                            <CheckCircle2 size={16} className="text-[#1d1d1f] mt-0.5 shrink-0" />
+                          ) : (
+                            <Circle size={16} className="text-[#C62828] mt-0.5 shrink-0" />
+                          )}
+                          <div>
+                            <p className={`text-[13px] font-medium ${done ? 'line-through text-[#aeaeb2]' : 'text-[#1d1d1f]'}`}>
+                              {act.title}
+                            </p>
+                            {act.person && <p className="text-[11px] text-[#6e6e73]">{act.person}</p>}
+                          </div>
+                        </div>
+                        {act.amount > 0 && (
+                          <span className="text-[13px] font-semibold tabular-nums text-[#1d1d1f]">
+                            {formatCurrency(act.amount)}
                           </span>
                         )}
-                        <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                          isDone ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}>
-                          {ap.status}
-                        </span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* SECTION 10: OFFICIAL AUTHENTICATION & SIGN-OFF BLOCK */}
-            <div className="pt-8 border-t-2 border-[#111111] grid grid-cols-2 gap-8 text-xs">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-6">
-                  Prepared & Verified By:
-                </p>
-                <div className="border-b border-[#111111] w-48 mb-1"></div>
-                <p className="font-bold text-[#111111]">Shawn / Genius Chipfupa</p>
-                <p className="text-[10px] text-gray-500 uppercase">PodMyth Financial Operations</p>
-              </div>
-
-              <div className="text-right">
-                <p className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-6">
-                  Approved & Ratified By:
-                </p>
-                <div className="border-b border-[#111111] w-48 ml-auto mb-1"></div>
-                <p className="font-bold text-[#111111]">Managing Executive Committee</p>
-                <p className="text-[10px] text-gray-500 uppercase">PodMyth Medical Apparel & Diagnostic Gear</p>
+                      </button>
+                    )
+                  })
+                )}
               </div>
             </div>
           </div>
