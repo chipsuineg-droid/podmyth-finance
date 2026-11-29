@@ -124,19 +124,19 @@ export default function ExpensesPage() {
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="stat-card border-l-4 border-l-[#C62828]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Overheads</p>
           <p className="text-2xl font-black text-[#C62828] tabular-nums">{formatCurrency(totalExpenses)}</p>
           <p className="text-[11px] text-gray-400 mt-1">Deducted from Gross Profit on P&L</p>
         </div>
 
-        <div className="stat-card border-l-4 border-l-[#111111]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Expense Entries</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{expenses.length}</p>
           <p className="text-[11px] text-gray-400 mt-1">Non-order operational costs</p>
         </div>
 
-        <div className="stat-card border-l-4 border-l-amber-500">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Top Category</p>
           <p className="text-base font-black text-[#111111] mt-1 truncate">
             {expenses.length > 0 ? CATEGORIES.find(c => c.id === expenses[0]?.category)?.label || 'Packaging' : 'None'}

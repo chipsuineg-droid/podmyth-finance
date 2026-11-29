@@ -188,13 +188,13 @@ export default function StockTakePage() {
         <>
           {/* Status & KPI Banner */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="stat-card border-l-4 border-l-[#111111]">
+            <div className="stat-card">
               <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Stock Take Status</p>
               <div className="flex items-center gap-2">
                 <span className={`text-xs font-black px-2 py-0.5 uppercase border ${
                   currentTake.status === 'RECONCILED'
-                    ? 'bg-green-50 text-green-800 border-green-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-[#F5F5F7] text-[#111111] border-[#E8E8ED]'
                 }`}>
                   {currentTake.status}
                 </span>
@@ -202,15 +202,15 @@ export default function StockTakePage() {
               <p className="text-[11px] text-gray-400 mt-1">Snapshot #{currentTake.id.slice(-6)}</p>
             </div>
 
-            <div className="stat-card border-l-4 border-l-[#111111]">
+            <div className="stat-card">
               <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Net Variance Qty</p>
-              <p className={`text-2xl font-black tabular-nums ${totalVarianceUnits < 0 ? 'text-[#C62828]' : totalVarianceUnits > 0 ? 'text-green-700' : 'text-[#111111]'}`}>
+              <p className={`text-2xl font-black tabular-nums ${totalVarianceUnits < 0 ? 'text-[#C62828]' : 'text-[#111111]'}`}>
                 {totalVarianceUnits > 0 ? `+${totalVarianceUnits}` : totalVarianceUnits} units
               </p>
               <p className="text-[11px] text-gray-400 mt-1">Difference across all SKUs</p>
             </div>
 
-            <div className="stat-card border-l-4 border-l-[#C62828]">
+            <div className="stat-card">
               <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Shrinkage Loss</p>
               <p className="text-2xl font-black text-[#C62828] tabular-nums">
                 -{formatCurrency(totalShrinkageValue)}
@@ -218,7 +218,7 @@ export default function StockTakePage() {
               <p className="text-[11px] text-gray-400 mt-1">Inventory missing at buying cost</p>
             </div>
 
-            <div className={`stat-card border-l-4 ${netFinancialImpact >= 0 ? 'border-l-green-600' : 'border-l-[#C62828]'}`}>
+            <div className="stat-card">
               <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Net Financial Adjustment</p>
               <p className={`text-2xl font-black tabular-nums ${netFinancialImpact < 0 ? 'text-[#C62828]' : 'text-green-700'}`}>
                 {formatCurrency(netFinancialImpact)}

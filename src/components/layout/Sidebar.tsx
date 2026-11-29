@@ -63,19 +63,18 @@ export function Sidebar() {
     <nav className="flex flex-col h-full" style={{ background: '#ffffff' }}>
 
       {/* ── Brand ── */}
-      <div className="px-5 pt-6 pb-5">
-        <Link href="/dashboard" className="block">
+      <div className="px-5 pt-5 pb-4">
+        <Link href="/dashboard" className="block overflow-hidden rounded-[8px]">
           <Image
             src="/podmyth-logo.png"
             alt="PodMyth Logo"
-            width={148}
-            height={56}
+            width={220}
+            height={220}
             priority
-            className="object-contain"
-            style={{ maxHeight: '52px', width: 'auto' }}
+            className="w-[196px] h-[76px] object-cover object-center"
           />
         </Link>
-        <p className="text-[10px] text-[#aeaeb2] font-medium mt-2 tracking-wide uppercase">
+        <p className="text-[10px] text-[#aeaeb2] font-medium mt-1.5 tracking-wide uppercase">
           Finance & Inventory
         </p>
       </div>
@@ -201,18 +200,17 @@ export function Sidebar() {
 
       {/* Mobile Top Header */}
       <div
-        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-2.5"
+        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-1.5"
         style={{ background: '#ffffff', borderBottom: '1px solid #E8E8ED' }}
       >
-        <Link href="/dashboard">
+        <Link href="/dashboard" className="block overflow-hidden">
           <Image
             src="/podmyth-logo.png"
             alt="PodMyth Logo"
-            width={110}
-            height={42}
+            width={140}
+            height={140}
             priority
-            className="object-contain"
-            style={{ maxHeight: '38px', width: 'auto' }}
+            className="w-[128px] h-[44px] object-cover object-center"
           />
         </Link>
         <button

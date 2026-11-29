@@ -40,9 +40,9 @@ export default function SubscriptionsPage() {
           </p>
         </div>
 
-        <div className="stat-card py-2 px-4 border-l-4 border-l-green-600 bg-white">
+        <div className="stat-card py-2 px-4 bg-white">
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Total Subscriptions Received</p>
-          <p className="text-xl font-black text-green-700 tabular-nums">{formatCurrency(totalCollected)}</p>
+          <p className="text-xl font-black text-[#111111] tabular-nums">{formatCurrency(totalCollected)}</p>
         </div>
       </div>
 
@@ -99,7 +99,7 @@ export default function SubscriptionsPage() {
         </div>
       </div>
 
-      <div className="card-surface border-l-4 border-l-[#C62828] p-4 text-xs text-gray-700">
+      <div className="card-surface p-4 text-xs text-gray-700">
         <p className="font-bold text-[#111111] mb-1">Accounting Protocol:</p>
         <p>Member subscriptions are classified as internal equity additions / working capital injections and logged into cash receipts upon bank or mobile wallet verification.</p>
       </div>

@@ -165,21 +165,21 @@ export default function ClientDetailPage({ params }: { params: { id: string } })
           </div>
         </div>
 
-        <div className="stat-card border-l-4 border-l-[#111111]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Billed</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{formatCurrency(totalBilled)}</p>
           <p className="text-[11px] text-gray-400 mt-1">{invoices.length} invoices issued</p>
         </div>
 
-        <div className={`stat-card border-l-4 ${totalProfit >= 0 ? 'border-l-green-600' : 'border-l-[#C62828]'}`}>
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Profit Generated</p>
-          <p className={`text-2xl font-black tabular-nums ${totalProfit < 0 ? 'text-[#C62828]' : 'text-green-700'}`}>
+          <p className={`text-2xl font-black tabular-nums ${totalProfit < 0 ? 'text-[#C62828]' : 'text-[#111111]'}`}>
             {formatCurrency(totalProfit)}
           </p>
           <p className="text-[11px] text-gray-400 mt-1">Cumulative net profit</p>
         </div>
 
-        <div className={`stat-card border-l-4 ${arBalance > 0 ? 'border-l-[#C62828]' : 'border-l-gray-300'}`}>
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Outstanding Balance</p>
           <p className={`text-2xl font-black tabular-nums ${arBalance > 0 ? 'text-[#C62828]' : 'text-gray-800'}`}>
             {formatCurrency(arBalance)}

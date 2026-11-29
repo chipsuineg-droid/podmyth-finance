@@ -319,7 +319,7 @@ export default function OrderListPage() {
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="card border-l-4 border-l-[#C62828] p-4 bg-white">
+        <div className="card p-4 bg-white">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
             Total Units to Order
           </p>
@@ -329,7 +329,7 @@ export default function OrderListPage() {
           <p className="text-[10px] text-gray-400 mt-0.5">Physical apparel items</p>
         </div>
 
-        <div className="card border-l-4 border-l-[#111111] p-4 bg-white">
+        <div className="card p-4 bg-white">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
             Distinct Variants
           </p>
@@ -339,7 +339,7 @@ export default function OrderListPage() {
           <p className="text-[10px] text-gray-400 mt-0.5">Unique style / color / size lines</p>
         </div>
 
-        <div className="card border-l-4 border-l-[#111111] p-4 bg-white">
+        <div className="card p-4 bg-white">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
             Customer Quotations
           </p>
@@ -349,7 +349,7 @@ export default function OrderListPage() {
           <p className="text-[10px] text-gray-400 mt-0.5">Pressed orders awaiting restock</p>
         </div>
 
-        <div className="card border-l-4 border-l-[#C62828] p-4 bg-white">
+        <div className="card p-4 bg-white">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
             Estimated Supplier Cost
           </p>

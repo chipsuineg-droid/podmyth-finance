@@ -562,7 +562,7 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
         {/* Sidebar: P&L Summary */}
         <div className="space-y-4">
           {/* Internal P&L */}
-          <div className={`card border-l-4 ${isLoss ? 'border-l-[#C62828]' : 'border-l-green-500'}`}>
+          <div className="card">
             <h2 className="text-xs font-bold uppercase tracking-wider mb-4 flex items-center gap-2">
               {isLoss ? <TrendingDown size={14} className="text-[#C62828]" /> : <TrendingUp size={14} className="text-green-600" />}
               Internal P&L (Private)

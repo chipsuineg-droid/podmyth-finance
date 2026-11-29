@@ -105,15 +105,15 @@ export default function ClientsPage() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="stat-card border-l-4 border-l-[#111111]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Clients</p>
           <p className="text-xl font-black text-[#111111] tabular-nums">{totalClients}</p>
         </div>
-        <div className="stat-card border-l-4 border-l-green-600">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Lifetime Revenue</p>
           <p className="text-xl font-black text-[#111111] tabular-nums">{formatCurrency(totalRevenue)}</p>
         </div>
-        <div className={`stat-card border-l-4 ${totalAR > 0 ? 'border-l-[#C62828]' : 'border-l-gray-300'}`}>
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Outstanding Receivables</p>
           <p className={`text-xl font-black tabular-nums ${totalAR > 0 ? 'text-[#C62828]' : 'text-gray-800'}`}>
             {formatCurrency(totalAR)}

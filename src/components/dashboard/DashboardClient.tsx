@@ -179,7 +179,7 @@ export function DashboardClient({ initialAnalytics, stats, lowStockVariants, rec
         </div>
 
         {/* Pending Funds */}
-        <div className="stat-card" style={{ borderLeft: '3px solid #C62828' }}>
+        <div className="stat-card">
           <div className="flex items-center justify-between mb-3">
             <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-[0.06em]">
               Pending Funds

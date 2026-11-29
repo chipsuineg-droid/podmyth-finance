@@ -89,19 +89,19 @@ export default function StockMovementsPage() {
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="stat-card border-l-4 border-l-green-600">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Inbound Units</p>
-          <p className="text-2xl font-black text-green-700 tabular-nums">+{totalInbound}</p>
+          <p className="text-2xl font-black text-[#111111] tabular-nums">+{totalInbound}</p>
           <p className="text-[11px] text-gray-400">Restocked or returned to warehouse</p>
         </div>
 
-        <div className="stat-card border-l-4 border-l-[#C62828]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Outbound Units</p>
           <p className="text-2xl font-black text-[#C62828] tabular-nums">-{totalOutbound}</p>
           <p className="text-[11px] text-gray-400">Sold via invoices or shrinkage</p>
         </div>
 
-        <div className="stat-card border-l-4 border-l-[#111111]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Audit Entries</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{movements.length}</p>
           <p className="text-[11px] text-gray-400">Total events logged</p>

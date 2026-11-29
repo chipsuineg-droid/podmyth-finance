@@ -109,19 +109,19 @@ export default function InventoryCatalogPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="stat-card border-l-4 border-l-[#111111]">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Stock Units</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{totalPhysicalUnits}</p>
           <p className="text-[11px] text-gray-400 mt-0.5">Physical apparel in warehouse</p>
         </div>
 
-        <div className="stat-card border-l-4 border-l-green-600">
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Stock Value (at Selling Price)</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{formatCurrency(totalInventoryValuation)}</p>
           <p className="text-[11px] text-gray-400 mt-0.5">Cost value (Balance Sheet): {formatCurrency(totalInventoryCost)}</p>
         </div>
 
-        <div className={`stat-card border-l-4 ${lowStockCount > 0 ? 'border-l-[#C62828]' : 'border-l-gray-300'}`}>
+        <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Low-Stock Items (≤ 2)</p>
           <p className={`text-2xl font-black tabular-nums ${lowStockCount > 0 ? 'text-[#C62828]' : 'text-gray-800'}`}>
             {lowStockCount}

@@ -502,7 +502,7 @@ export function DocumentDetail({ id }: { id: string }) {
 
       {/* Confirmation & Stock Status Notices for Quotations */}
       {!isInvoice && (doc.status === 'DRAFT' || doc.status === 'ISSUED') && (
-        <div className="no-print mb-6 card border-l-4 border-l-[#111111] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div className="no-print mb-6 card p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
           <div>
             <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
               Awaiting Client Confirmation
@@ -522,7 +522,7 @@ export function DocumentDetail({ id }: { id: string }) {
       )}
 
       {doc.status === 'ORDER_PRESSED' && (
-        <div className="no-print mb-6 card border-l-4 border-l-[#C62828] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div className="no-print mb-6 card p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
           <div>
             <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
               Confirmed Order: Awaiting Stock (On TANC Order List)
@@ -552,7 +552,7 @@ export function DocumentDetail({ id }: { id: string }) {
       )}
 
       {doc.status === 'STOCK_READY' && (
-        <div className="no-print mb-6 card border-l-4 border-l-[#111111] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div className="no-print mb-6 card p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
           <div>
             <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
               Confirmed Order: Stock Ready to Invoice
@@ -579,7 +579,7 @@ export function DocumentDetail({ id }: { id: string }) {
       {viewMode === 'internal' && (
         <div className="no-print space-y-6">
           {/* Internal P&L Live Banner */}
-          <div className={`card border-l-4 ${isLoss ? 'border-l-[#C62828] bg-white' : 'border-l-[#111111] bg-white'}`}>
+          <div className="card bg-white">
             <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] mb-4">
               <div className="flex items-center gap-2">
                 {isLoss ? (

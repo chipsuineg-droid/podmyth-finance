@@ -127,15 +127,15 @@ export function DocumentList({ type }: { type: DocType }) {
       {/* Stats */}
       {isInvoice && (
         <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="stat-card border-l-4 border-l-[#111111]">
+          <div className="stat-card">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Billed</p>
             <p className="text-xl font-black tabular-nums">{formatCurrency(totalRevenue)}</p>
           </div>
-          <div className="stat-card border-l-4 border-l-[#111111]">
+          <div className="stat-card">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Net Profit</p>
             <p className={`text-xl font-black tabular-nums ${totalProfit < 0 ? 'text-[#C62828]' : 'text-[#111111]'}`}>{formatCurrency(totalProfit)}</p>
           </div>
-          <div className="stat-card border-l-4 border-l-[#C62828]">
+          <div className="stat-card">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Collected</p>
             <p className="text-xl font-black tabular-nums text-[#C62828]">{formatCurrency(totalCollected)}</p>
           </div>
@@ -144,7 +144,7 @@ export function DocumentList({ type }: { type: DocType }) {
 
       {/* Quotation Orders Pressed Alert */}
       {!isInvoice && pressedOrdersCount > 0 && (
-        <div className="mb-6 card border-l-4 border-l-[#C62828] p-4 flex items-center justify-between bg-white">
+        <div className="mb-6 card p-4 flex items-center justify-between bg-white">
           <div>
             <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
               Orders Pressed / Awaiting Stock: {pressedOrdersCount} Quotation{pressedOrdersCount > 1 ? 's' : ''}
