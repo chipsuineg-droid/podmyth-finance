@@ -88,7 +88,7 @@ export default function StockMovementsPage() {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Inbound Units</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">+{totalInbound}</p>

@@ -200,7 +200,7 @@ export function Sidebar() {
 
       {/* Mobile Top Header */}
       <div
-        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 py-1.5"
+        className="lg:hidden fixed top-0 left-0 right-0 z-30 print:hidden flex items-center justify-between px-4 h-[58px] pt-[env(safe-area-inset-top)]"
         style={{ background: '#ffffff', borderBottom: '1px solid #E8E8ED' }}
       >
         <Link href="/dashboard" className="block overflow-hidden">
@@ -215,9 +215,10 @@ export function Sidebar() {
         </Link>
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-1.5 rounded-[8px] hover:bg-[#F5F5F7] transition-colors"
+          aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
+          className="p-2 rounded-[10px] hover:bg-[#F5F5F7] active:scale-95 transition-all"
         >
-          {mobileOpen ? <X size={18} className="text-[#1d1d1f]" /> : <Menu size={18} className="text-[#1d1d1f]" />}
+          {mobileOpen ? <X size={20} className="text-[#1d1d1f]" /> : <Menu size={20} className="text-[#1d1d1f]" />}
         </button>
       </div>
 
@@ -230,16 +231,13 @@ export function Sidebar() {
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="lg:hidden fixed left-0 top-0 h-screen z-50 print:hidden"
+            className="lg:hidden fixed left-0 top-0 h-[100dvh] z-50 print:hidden pb-[env(safe-area-inset-bottom)]"
             style={{ width: '272px', background: '#ffffff', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}
           >
             <NavContent />
           </aside>
         </>
       )}
-
-      {/* Mobile top spacing */}
-      <div className="lg:hidden h-14 print:hidden" />
     </>
   )
 }

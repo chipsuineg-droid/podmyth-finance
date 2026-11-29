@@ -724,11 +724,12 @@ export function DocumentDetail({ id }: { id: string }) {
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* CLIENT-FACING PRINT / PDF VIEW (Exact Brand Specs) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
+      <div className={`${viewMode === 'internal' ? 'hidden' : 'block'} overflow-x-auto pb-2 print:block print:overflow-visible print:pb-0`}>
       <div
         id="printable-document"
-        className={`bg-white border border-[#E5E5E5] p-10 lg:p-12 shadow-sm ${
+        className={`bg-white border border-[#E5E5E5] p-8 sm:p-10 lg:p-12 shadow-sm min-w-[700px] lg:min-w-0 ${
           viewMode === 'internal' ? 'hidden' : 'flex'
-        } flex-col justify-between min-h-[1050px] print:flex print:border-0 print:p-0 print:min-h-0 print:h-[297mm]`}
+        } flex-col justify-between min-h-[1050px] print:flex print:border-0 print:p-0 print:min-h-0 print:min-w-0 print:h-[297mm]`}
         style={{ fontFamily: "'Helvetica Neue', Inter, sans-serif" }}
       >
         <div className="flex-1">
@@ -937,13 +938,14 @@ export function DocumentDetail({ id }: { id: string }) {
         </div>
 
       </div>
+      </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* RECORD PAYMENT MODAL */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full border border-[#111111] p-6 shadow-2xl">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 no-print">
+          <div className="bg-white max-w-md w-full rounded-[16px] border border-[#E8E8ED] p-6 shadow-2xl">
             <h3 className="text-base font-black text-[#111111] tracking-tight mb-4">
               Record Client Payment
             </h3>

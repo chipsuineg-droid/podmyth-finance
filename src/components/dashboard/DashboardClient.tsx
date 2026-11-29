@@ -166,7 +166,7 @@ export function DashboardClient({ initialAnalytics, stats, lowStockVariants, rec
       )}
 
       {/* ── 4 Core Metric Cards ───────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Cash Available */}
         <div className="stat-card">
           <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-[0.06em] mb-3">

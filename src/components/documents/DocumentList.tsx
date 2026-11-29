@@ -126,7 +126,7 @@ export function DocumentList({ type }: { type: DocType }) {
 
       {/* Stats */}
       {isInvoice && (
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="stat-card">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Billed</p>
             <p className="text-xl font-black tabular-nums">{formatCurrency(totalRevenue)}</p>
@@ -175,7 +175,7 @@ export function DocumentList({ type }: { type: DocType }) {
         </div>
 
         {!isInvoice && (
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               onClick={() => setStatusFilter('ALL')}
               className={`px-3 py-1.5 font-semibold border ${statusFilter === 'ALL' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]'}`}

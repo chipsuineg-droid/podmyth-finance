@@ -104,7 +104,7 @@ export default function ClientsPage() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="stat-card">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Clients</p>
           <p className="text-xl font-black text-[#111111] tabular-nums">{totalClients}</p>
