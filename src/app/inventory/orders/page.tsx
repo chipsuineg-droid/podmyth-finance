@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { format } from 'date-fns'
 import { formatCurrency } from '@/lib/finance'
+import { generateCompressedPdf } from '@/lib/pdfExport'
 import { toast } from '@/components/ui/Toaster'
 import {
   Download,
@@ -222,29 +223,8 @@ export default function OrderListPage() {
       el.classList.remove('hidden')
       await new Promise(r => setTimeout(r, 150))
 
-      const html2canvas = (await import('html2canvas')).default
-      const { jsPDF } = await import('jspdf')
-
-      const canvas = await html2canvas(el, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#FFFFFF',
-      })
-
+      const pdf = await generateCompressedPdf(el)
       el.classList.add('hidden')
-
-      const imgData = canvas.toDataURL('image/png')
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      })
-
-      const imgWidth = 210
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, Math.min(imgHeight, 297))
       const fileName = `PodMyth_TANC_Production_Order_${format(new Date(), 'yyyyMMdd')}.pdf`
       pdf.save(fileName)
       toast('Order PDF downloaded successfully', 'success')

@@ -93,6 +93,15 @@ function parseItemFields(description: string, rawNotes?: string | null) {
   return { productName, color, size, cleanNotes }
 }
 
+const STANDARD_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', 'One Size']
+
+const DEFAULT_COLORS = [
+  'Black', 'Navy Blue', 'Charcoal Grey', 'Petrol', 'Raspberry',
+  'Turquoise', 'Orange', 'White', 'Royal Blue', 'Burgundy',
+  'Teal', 'Olive', 'Wine', 'Sky Blue', 'Emerald', 'Maroon',
+  'Grey', 'Pink', 'Purple', 'Red', 'Khaki', 'Beige'
+]
+
 function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOICE'; documentId?: string }) {
   const isEdit = Boolean(documentId)
   const router = useRouter()
@@ -112,6 +121,8 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
   const [variantSearch, setVariantSearch] = useState<Record<string, string>>({})
   const [variantResults, setVariantResults] = useState<Record<string, Variant[]>>({})
   const [showDropdown, setShowDropdown] = useState<Record<string, boolean>>({})
+  const [colorDropdownOpen, setColorDropdownOpen] = useState<Record<string, boolean>>({})
+  const [availableColors, setAvailableColors] = useState<string[]>(DEFAULT_COLORS)
 
   // New client modal state
   const [showNewClientModal, setShowNewClientModal] = useState(false)
@@ -122,6 +133,16 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
 
   useEffect(() => {
     fetch('/api/clients').then(r => r.json()).then(j => setClients(j.data ?? []))
+    fetch('/api/inventory')
+      .then(r => r.json())
+      .then(j => {
+        const catalogColors: string[] = (j.data ?? [])
+          .map((v: any) => (v.color || '').trim())
+          .filter((c: string) => c && c !== 'N/A')
+        const merged = Array.from(new Set([...catalogColors, ...DEFAULT_COLORS])).sort()
+        setAvailableColors(merged)
+      })
+      .catch(() => {})
   }, [])
 
   // Load existing document when in Edit mode
@@ -446,34 +467,89 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
 
                         {/* Dedicated spaces for Color, Size, and Notes */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          <div className="relative">
+                            <label className="block text-[10px] font-semibold text-[#6e6e73] uppercase tracking-wider mb-1">
                               Color
                             </label>
                             <input
-                              className="input text-xs"
-                              placeholder="e.g. Petrol, Navy, Charcoal..."
+                              className="input text-xs py-2"
+                              placeholder="Type to auto-suggest..."
                               value={item.color}
-                              onChange={e => updateItem(item.tempId, 'color', e.target.value)}
+                              onFocus={() => setColorDropdownOpen(prev => ({ ...prev, [item.tempId]: true }))}
+                              onBlur={() => setTimeout(() => setColorDropdownOpen(prev => ({ ...prev, [item.tempId]: false })), 150)}
+                              onChange={e => {
+                                updateItem(item.tempId, 'color', e.target.value)
+                                setColorDropdownOpen(prev => ({ ...prev, [item.tempId]: true }))
+                              }}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter' && item.color.trim()) {
+                                  const qLower = item.color.trim().toLowerCase()
+                                  const match = availableColors.find(c => c.toLowerCase().startsWith(qLower))
+                                    || availableColors.find(c => c.toLowerCase().includes(qLower))
+                                  if (match) {
+                                    e.preventDefault()
+                                    updateItem(item.tempId, 'color', match)
+                                    setColorDropdownOpen(prev => ({ ...prev, [item.tempId]: false }))
+                                  }
+                                }
+                              }}
                             />
+                            {colorDropdownOpen[item.tempId] && (() => {
+                              const qLower = item.color.trim().toLowerCase()
+                              const matches = availableColors
+                                .filter(c => !qLower || c.toLowerCase().includes(qLower))
+                                .sort((a, b) => {
+                                  const aStarts = a.toLowerCase().startsWith(qLower) ? 0 : 1
+                                  const bStarts = b.toLowerCase().startsWith(qLower) ? 0 : 1
+                                  return aStarts - bStarts || a.localeCompare(b)
+                                })
+                                .slice(0, 7)
+                              if (matches.length === 0) return null
+                              if (matches.length === 1 && matches[0].toLowerCase() === qLower) return null
+                              return (
+                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E8E8ED] rounded-[12px] shadow-lg z-30 max-h-48 overflow-y-auto py-1">
+                                  {matches.map(colorOpt => (
+                                    <button
+                                      key={colorOpt}
+                                      type="button"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault()
+                                        updateItem(item.tempId, 'color', colorOpt)
+                                        setColorDropdownOpen(prev => ({ ...prev, [item.tempId]: false }))
+                                      }}
+                                      className="w-full text-left px-3 py-1.5 text-xs text-[#1d1d1f] hover:bg-[#F5F5F7] transition-colors font-medium"
+                                    >
+                                      {colorOpt}
+                                    </button>
+                                  ))}
+                                </div>
+                              )
+                            })()}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                            <label className="block text-[10px] font-semibold text-[#6e6e73] uppercase tracking-wider mb-1">
                               Size
                             </label>
-                            <input
-                              className="input text-xs"
-                              placeholder="e.g. XS, S, M, L, XL, 2XL..."
+                            <select
+                              className="select text-xs py-2"
                               value={item.size}
                               onChange={e => updateItem(item.tempId, 'size', e.target.value)}
-                            />
+                            >
+                              <option value="">Select size...</option>
+                              {STANDARD_SIZES.map(sz => (
+                                <option key={sz} value={sz}>{sz}</option>
+                              ))}
+                              {item.size && !STANDARD_SIZES.includes(item.size) && (
+                                <option value={item.size}>{item.size}</option>
+                              )}
+                            </select>
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                            <label className="block text-[10px] font-semibold text-[#6e6e73] uppercase tracking-wider mb-1">
                               Embroidery / Notes
                             </label>
                             <input
-                              className="input text-xs text-gray-600"
+                              className="input text-xs py-2 text-gray-600"
                               placeholder='e.g. Chest: "Dr. Matiashe"'
                               value={item.notes}
                               onChange={e => updateItem(item.tempId, 'notes', e.target.value)}
