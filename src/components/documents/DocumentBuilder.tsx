@@ -52,11 +52,53 @@ function newItem(): LineItem {
   }
 }
 
-function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
+function parseItemFields(description: string, rawNotes?: string | null) {
+  let productName = (description || '').trim()
+  let color = ''
+  let size = ''
+  let cleanNotes = (rawNotes || '').trim()
+
+  // Strip auto-generated "Color: X | Size: Y" prefix from notes
+  if (cleanNotes) {
+    const bulletIdx = cleanNotes.indexOf('•')
+    if (bulletIdx !== -1 && (/color\s*:/i.test(cleanNotes.slice(0, bulletIdx)) || /size\s*:/i.test(cleanNotes.slice(0, bulletIdx)))) {
+      cleanNotes = cleanNotes.slice(bulletIdx + 1).trim()
+    } else if (/^(color|size)\s*:/i.test(cleanNotes)) {
+      cleanNotes = ''
+    }
+  }
+
+  // Parse "Product - Color (Size)" or "Product - Color"
+  const parenMatch = productName.match(/^(.+?)\s*-\s*(.+?)\s*\(([^)]+)\)$/)
+  if (parenMatch) {
+    productName = parenMatch[1].trim()
+    color = parenMatch[2].trim()
+    size = parenMatch[3].trim()
+  } else {
+    const sizeOnlyMatch = productName.match(/^(.+?)\s*\(([^)]+)\)$/)
+    if (sizeOnlyMatch) {
+      productName = sizeOnlyMatch[1].trim()
+      size = sizeOnlyMatch[2].trim()
+    } else {
+      const colorOnlyMatch = productName.match(/^(.+?)\s+-\s+(.+)$/)
+      if (colorOnlyMatch) {
+        productName = colorOnlyMatch[1].trim()
+        color = colorOnlyMatch[2].trim()
+      }
+    }
+  }
+
+  return { productName, color, size, cleanNotes }
+}
+
+function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOICE'; documentId?: string }) {
+  const isEdit = Boolean(documentId)
   const router = useRouter()
   const searchParams = useSearchParams()
   const [clients, setClients] = useState<Client[]>([])
   const [clientId, setClientId] = useState('')
+  const [refNumber, setRefNumber] = useState('')
+  const [loadingDoc, setLoadingDoc] = useState(isEdit)
   const [issueDate, setIssueDate] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [notes, setNotes] = useState('')
   const [items, setItems] = useState<LineItem[]>([newItem()])
@@ -79,6 +121,43 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
   useEffect(() => {
     fetch('/api/clients').then(r => r.json()).then(j => setClients(j.data ?? []))
   }, [])
+
+  // Load existing document when in Edit mode
+  useEffect(() => {
+    if (!documentId) return
+    setLoadingDoc(true)
+    fetch(`/api/documents/${documentId}`)
+      .then(r => r.json())
+      .then(j => {
+        if (!j.data) {
+          toast(j.error || 'Document not found', 'error')
+          return
+        }
+        const d = j.data
+        setRefNumber(d.refNumber || '')
+        setClientId(d.clientId || '')
+        setIssueDate(d.issueDate ? format(new Date(d.issueDate), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'))
+        setNotes(d.notes || '')
+        if (Array.isArray(d.items) && d.items.length > 0) {
+          setItems(d.items.map((it: any) => {
+            const parsed = parseItemFields(it.description || '', it.notes)
+            return {
+              tempId: it.id || Math.random().toString(36).slice(2),
+              variantId: it.variantId || null,
+              productName: parsed.productName,
+              color: parsed.color,
+              size: parsed.size,
+              description: it.description || '',
+              notes: parsed.cleanNotes,
+              qty: Number(it.qty) || 1,
+              buyingPrice: Number(it.buyingPrice) || 0,
+              sellingPrice: Number(it.sellingPrice) || 0,
+            }
+          }))
+        }
+      })
+      .finally(() => setLoadingDoc(false))
+  }, [documentId])
 
   // Pre-select client from URL param once clients are loaded
   useEffect(() => {
@@ -154,44 +233,53 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
       const parsedAmount = parseFloat(amountPaidInput)
       const paidVal = isPaid ? (isNaN(parsedAmount) ? totals.totalSellPrice : parsedAmount) : 0
 
-      const res = await fetch('/api/documents', {
-        method: 'POST',
+      const endpoint = isEdit ? `/api/documents/${documentId}` : '/api/documents'
+      const method = isEdit ? 'PUT' : 'POST'
+
+      const payloadItems = items.map(it => {
+        const pName = (it.productName || it.description || '').trim()
+        const col = (it.color || '').trim()
+        const sz = (it.size || '').trim()
+        const finalDesc = `${pName}${col ? ` - ${col}` : ''}${sz ? ` (${sz})` : ''}`
+
+        const tags = [
+          col ? `Color: ${col}` : '',
+          sz ? `Size: ${sz}` : ''
+        ].filter(Boolean).join(' | ')
+
+        const combinedNotes = (it.notes || '').trim()
+          ? (tags ? `${tags} • ${(it.notes || '').trim()}` : (it.notes || '').trim())
+          : (tags || undefined)
+
+        return {
+          variantId: it.variantId || null,
+          description: finalDesc,
+          notes: combinedNotes,
+          qty: Number(it.qty),
+          buyingPrice: Number(it.buyingPrice),
+          sellingPrice: Number(it.sellingPrice),
+        }
+      })
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type, clientId, issueDate, notes,
-          allowBackorder,
-          isPaid: type === 'INVOICE' ? isPaid : false,
-          paymentMethod: type === 'INVOICE' && isPaid ? paymentMethod : undefined,
-          amountPaid: type === 'INVOICE' ? paidVal : 0,
-          items: items.map(it => {
-            const pName = (it.productName || it.description || '').trim()
-            const col = (it.color || '').trim()
-            const sz = (it.size || '').trim()
-            const finalDesc = `${pName}${col ? ` - ${col}` : ''}${sz ? ` (${sz})` : ''}`
-
-            const tags = [
-              col ? `Color: ${col}` : '',
-              sz ? `Size: ${sz}` : ''
-            ].filter(Boolean).join(' | ')
-
-            const combinedNotes = (it.notes || '').trim()
-              ? (tags ? `${tags} • ${(it.notes || '').trim()}` : (it.notes || '').trim())
-              : (tags || undefined)
-
-            return {
-              variantId: it.variantId || null,
-              description: finalDesc,
-              notes: combinedNotes,
-              qty: Number(it.qty),
-              buyingPrice: Number(it.buyingPrice),
-              sellingPrice: Number(it.sellingPrice),
-            }
-          })
-        })
+        body: JSON.stringify(
+          isEdit
+            ? { clientId, issueDate, notes: notes || null, allowBackorder, items: payloadItems }
+            : {
+                type, clientId, issueDate, notes,
+                allowBackorder,
+                isPaid: type === 'INVOICE' ? isPaid : false,
+                paymentMethod: type === 'INVOICE' && isPaid ? paymentMethod : undefined,
+                amountPaid: type === 'INVOICE' ? paidVal : 0,
+                items: payloadItems,
+              }
+        )
       })
       const json = await res.json()
       if (!res.ok) { toast(json.error ?? 'Failed to save', 'error'); return }
-      toast(`${type === 'INVOICE' ? 'Invoice' : 'Quotation'} created successfully!`)
+      toast(`${type === 'INVOICE' ? 'Invoice' : 'Quotation'} ${isEdit ? 'updated' : 'created'} successfully!`)
       router.push(type === 'INVOICE' ? `/invoices/${json.data.id}` : `/quotations/${json.data.id}`)
     } finally {
       setSaving(false)
@@ -228,11 +316,30 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
 
   const label = type === 'INVOICE' ? 'Invoice' : 'Quotation'
 
+  if (loadingDoc) {
+    return <div className="p-8 text-center text-sm text-gray-400">Loading {label.toLowerCase()} for editing...</div>
+  }
+
   return (
     <div className="p-6 lg:p-8 max-w-5xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-black text-[#111111] tracking-tight">New {label}</h1>
-        <p className="text-sm text-gray-500 mt-1">Build a new {label.toLowerCase()} for PodMyth</p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-[#111111] tracking-tight">
+            {isEdit ? `Edit ${label} ${refNumber}` : `New ${label}`}
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {isEdit ? `Correct details or line items on ${refNumber}` : `Build a new ${label.toLowerCase()} for PodMyth`}
+          </p>
+        </div>
+        {isEdit && (
+          <button
+            type="button"
+            onClick={() => router.push(type === 'INVOICE' ? `/invoices/${documentId}` : `/quotations/${documentId}`)}
+            className="btn-secondary text-xs"
+          >
+            Cancel &amp; Return
+          </button>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
@@ -461,8 +568,8 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
             <p className="text-xs text-gray-500 mt-1">Amount shown on {label.toLowerCase()}</p>
           </div>
 
-          {/* Payment Status (Invoices Only) */}
-          {type === 'INVOICE' && (
+          {/* Payment Status (New Invoices Only — existing invoices manage payments on detail page) */}
+          {type === 'INVOICE' && !isEdit && (
             <div className="card space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#111111] flex items-center gap-1.5">
@@ -561,9 +668,9 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="btn-primary w-full py-3 text-sm font-bold"
+            className="btn-primary w-full py-3 text-sm font-bold justify-center"
           >
-            {saving ? 'Creating...' : `Create ${label}`}
+            {saving ? (isEdit ? 'Saving Changes...' : 'Creating...') : (isEdit ? `Save ${label} Changes` : `Create ${label}`)}
           </button>
           <p className="text-xs text-gray-400 text-center">Internal buying prices are never shown on client PDFs.</p>
         </div>
@@ -665,10 +772,10 @@ function DocumentBuilderInner({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
   )
 }
 
-export function DocumentBuilder({ type }: { type: 'QUOTATION' | 'INVOICE' }) {
+export function DocumentBuilder({ type, documentId }: { type: 'QUOTATION' | 'INVOICE'; documentId?: string }) {
   return (
     <Suspense fallback={<div className="p-8 text-center text-sm text-gray-400">Loading...</div>}>
-      <DocumentBuilderInner type={type} />
+      <DocumentBuilderInner type={type} documentId={documentId} />
     </Suspense>
   )
 }

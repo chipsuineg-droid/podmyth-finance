@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/Toaster'
 import {
   Printer, ArrowRightCircle, CheckCircle, XCircle, AlertTriangle,
   TrendingUp, TrendingDown, DollarSign, Calendar, MapPin, Phone,
-  ArrowLeft, CreditCard, ShieldCheck, Lock, Download, Share2, Loader2
+  ArrowLeft, CreditCard, ShieldCheck, Lock, Download, Share2, Loader2, Pencil
 } from 'lucide-react'
 
 interface DocumentItem {
@@ -448,6 +448,17 @@ export function DocumentDetail({ id }: { id: string }) {
               <CreditCard size={14} />
               Record Payment
             </button>
+          )}
+
+          {doc.status !== 'VOID' && doc.status !== 'CANCELLED' && (
+            <Link
+              href={`/${isInvoice ? 'invoices' : 'quotations'}/${doc.id}/edit`}
+              className="btn-secondary text-xs flex items-center gap-1.5"
+              title={`Edit ${isInvoice ? 'invoice' : 'quotation'}`}
+            >
+              <Pencil size={13} />
+              Edit
+            </Link>
           )}
 
           <button
