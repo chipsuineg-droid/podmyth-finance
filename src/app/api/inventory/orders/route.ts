@@ -5,12 +5,12 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
-    // Fetch all active quotations that are either flagged as ORDER_PRESSED,
-    // or are in ISSUED/DRAFT status
+    // Fetch ONLY confirmed quotations that are awaiting stock (ORDER_PRESSED).
+    // Unconfirmed DRAFT / ISSUED quotations must never appear on the supplier order list.
     const quotes = await prisma.document.findMany({
       where: {
         type: 'QUOTATION',
-        status: { in: ['ORDER_PRESSED', 'ISSUED', 'DRAFT'] },
+        status: 'ORDER_PRESSED',
       },
       include: {
         client: true,
@@ -107,7 +107,7 @@ export async function GET() {
         if (isService) continue
 
         const currentStock = variant?.stockQty ?? 0
-        const isOutOfStock = currentStock < item.qty || q.status === 'ORDER_PRESSED'
+        const isOutOfStock = !variant || currentStock < item.qty
 
         if (isOutOfStock) {
           quoteHasMissingStock = true
@@ -214,7 +214,7 @@ export async function GET() {
             size = sizeMap[sUpper] || sUpper
           }
 
-          const deficitUnits = Math.max(1, item.qty - currentStock)
+          const deficitUnits = Math.max(0, item.qty - currentStock)
           const estTotalCost = deficitUnits * estUnitBuyPrice
 
           const lineObj = {
@@ -288,11 +288,18 @@ export async function GET() {
       }
     }
 
-    const aggregatedList = Array.from(aggregatedMap.values()).sort(
-      (a, b) => b.totalUnitsNeeded - a.totalUnitsNeeded
-    )
+    const aggregatedList = Array.from(aggregatedMap.values())
+      .map(it => {
+        const deficitUnits = Math.max(0, it.totalUnitsNeeded - it.currentStock)
+        return {
+          ...it,
+          deficitUnits,
+          estTotalCost: deficitUnits * it.estUnitBuyPrice,
+        }
+      })
+      .sort((a, b) => b.deficitUnits - a.deficitUnits || b.totalUnitsNeeded - a.totalUnitsNeeded)
 
-    const totalUnitsToOrder = aggregatedList.reduce((s, it) => s + it.totalUnitsNeeded, 0)
+    const totalUnitsToOrder = aggregatedList.reduce((s, it) => s + it.deficitUnits, 0)
     const totalEstimatedCost = aggregatedList.reduce((s, it) => s + it.estTotalCost, 0)
 
     return ok({

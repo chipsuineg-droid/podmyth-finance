@@ -91,6 +91,8 @@ model Document {
   notes          String?
   terms          String         @default("We accept payments after delivery of service, but sometimes a deposit may be required before processing of your order.")
   sourceQuoteId  String?
+  confirmedAt    DateTime?
+  confirmedVia   String? // WHATSAPP | CALL | EMAIL | IN_PERSON | OTHER
   payments       Payment[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt

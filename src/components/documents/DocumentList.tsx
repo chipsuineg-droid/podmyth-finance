@@ -93,11 +93,13 @@ export function DocumentList({ type }: { type: DocType }) {
   const newPath = isInvoice ? '/invoices/new' : '/quotations/new'
   const detailPath = isInvoice ? '/invoices' : '/quotations'
 
+  const unconfirmedCount = docs.filter(d => d.status === 'ISSUED' || d.status === 'DRAFT').length
   const pressedOrdersCount = docs.filter(d => d.status === 'ORDER_PRESSED').length
   const stockReadyCount = docs.filter(d => d.status === 'STOCK_READY').length
 
   const filteredDocs = docs.filter(d => {
     if (statusFilter === 'ALL') return true
+    if (statusFilter === 'ISSUED') return d.status === 'ISSUED' || d.status === 'DRAFT'
     if (statusFilter === 'ORDER_PRESSED') return d.status === 'ORDER_PRESSED'
     if (statusFilter === 'STOCK_READY') return d.status === 'STOCK_READY'
     if (statusFilter === 'PAID') return d.status === 'PAID'
@@ -179,6 +181,12 @@ export function DocumentList({ type }: { type: DocType }) {
               className={`px-3 py-1.5 font-semibold border ${statusFilter === 'ALL' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]'}`}
             >
               All ({docs.length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('ISSUED')}
+              className={`px-3 py-1.5 font-semibold border ${statusFilter === 'ISSUED' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]'}`}
+            >
+              Unconfirmed ({unconfirmedCount})
             </button>
             <button
               onClick={() => setStatusFilter('ORDER_PRESSED')}

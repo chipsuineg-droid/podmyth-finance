@@ -55,6 +55,8 @@ interface DocumentData {
   profitMargin: number
   notes?: string | null
   terms: string
+  confirmedAt?: string | null
+  confirmedVia?: string | null
   items: DocumentItem[]
   payments?: Payment[]
 }
@@ -64,6 +66,8 @@ export function DocumentDetail({ id }: { id: string }) {
   const [doc, setDoc] = useState<DocumentData | null>(null)
   const [loading, setLoading] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [confirmChannel, setConfirmChannel] = useState<'WHATSAPP' | 'CALL' | 'EMAIL' | 'IN_PERSON' | 'OTHER'>('WHATSAPP')
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState('USD_CASH')
   const [payDate, setPayDate] = useState(format(new Date(), 'yyyy-MM-dd'))
@@ -165,6 +169,50 @@ export function DocumentDetail({ id }: { id: string }) {
       }
       toast('Payment recorded successfully!', 'success')
       setShowPaymentModal(false)
+      fetchDoc()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleConfirmOrder = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/documents/${id}/confirm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmedVia: confirmChannel }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast(json.error || 'Failed to confirm order', 'error')
+        return
+      }
+      toast(
+        json.data.status === 'ORDER_PRESSED'
+          ? 'Order confirmed and added to TANC Order List (awaiting stock)'
+          : 'Order confirmed — all items in stock & ready to invoice!',
+        'success'
+      )
+      setShowConfirmModal(false)
+      fetchDoc()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleUnconfirmOrder = async () => {
+    if (!confirm('Revert this confirmed order back to an unconfirmed Issued quotation? It will be removed from the TANC Order List.')) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/documents/${id}/confirm`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok) {
+        toast(json.error || 'Failed to revert confirmation', 'error')
+        return
+      }
+      toast('Reverted to Issued quotation', 'info')
       fetchDoc()
     } finally {
       setSubmitting(false)
@@ -370,11 +418,22 @@ export function DocumentDetail({ id }: { id: string }) {
             </button>
           </div>
 
+          {!isInvoice && (doc.status === 'DRAFT' || doc.status === 'ISSUED') && (
+            <button
+              onClick={() => setShowConfirmModal(true)}
+              disabled={submitting}
+              className="btn-primary text-xs flex items-center gap-1.5"
+            >
+              <CheckCircle size={14} />
+              Confirm Order
+            </button>
+          )}
+
           {!isInvoice && doc.status !== 'ACCEPTED' && (
             <button
               onClick={() => handleConvert()}
               disabled={submitting}
-              className="btn-primary text-xs flex items-center gap-1.5"
+              className={doc.status === 'DRAFT' || doc.status === 'ISSUED' ? 'btn-secondary text-xs flex items-center gap-1.5' : 'btn-primary text-xs flex items-center gap-1.5'}
             >
               <ArrowRightCircle size={14} />
               Convert to Invoice
@@ -430,23 +489,76 @@ export function DocumentDetail({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Orders Pressed / Awaiting Stock Notice for Quotations */}
-      {doc.status === 'ORDER_PRESSED' && (
-        <div className="no-print mb-6 card border-l-4 border-l-[#C62828] p-4 flex items-center justify-between bg-white">
+      {/* Confirmation & Stock Status Notices for Quotations */}
+      {!isInvoice && (doc.status === 'DRAFT' || doc.status === 'ISSUED') && (
+        <div className="no-print mb-6 card border-l-4 border-l-[#111111] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
           <div>
             <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
-              Order Pressed: Awaiting Stock
+              Awaiting Client Confirmation
             </p>
             <p className="text-xs text-gray-500 mt-0.5">
-              One or more items in this quotation exceed available physical stock. Restock via Receive Shipment in Inventory to fulfill, or confirm Backorder Override when converting to Invoice.
+              This quotation has not been confirmed by the client yet and is not on the TANC Order List. Click &ldquo;Confirm Order&rdquo; once the client approves.
             </p>
           </div>
-          <Link
-            href="/inventory/receive"
-            className="btn-secondary text-xs font-bold whitespace-nowrap"
+          <button
+            onClick={() => setShowConfirmModal(true)}
+            disabled={submitting}
+            className="btn-primary text-xs font-bold whitespace-nowrap flex items-center gap-1.5"
           >
-            Receive Stock &rarr;
-          </Link>
+            <CheckCircle size={14} /> Confirm Order
+          </button>
+        </div>
+      )}
+
+      {doc.status === 'ORDER_PRESSED' && (
+        <div className="no-print mb-6 card border-l-4 border-l-[#C62828] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+          <div>
+            <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
+              Confirmed Order: Awaiting Stock (On TANC Order List)
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {doc.confirmedVia ? `Confirmed via ${doc.confirmedVia.replace('_', ' ')}` : 'Client confirmed'}
+              {doc.confirmedAt ? ` on ${format(new Date(doc.confirmedAt), 'd MMM yyyy')}` : ''}.
+              One or more items exceed available stock — included on the TANC Order List until stock is received.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleUnconfirmOrder}
+              disabled={submitting}
+              className="btn-secondary text-xs font-semibold whitespace-nowrap"
+            >
+              Revert to Issued
+            </button>
+            <Link
+              href="/inventory/receive"
+              className="btn-secondary text-xs font-bold whitespace-nowrap"
+            >
+              Receive Stock &rarr;
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {doc.status === 'STOCK_READY' && (
+        <div className="no-print mb-6 card border-l-4 border-l-[#111111] p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+          <div>
+            <p className="text-xs font-bold text-[#111111] uppercase tracking-wider">
+              Confirmed Order: Stock Ready to Invoice
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {doc.confirmedVia ? `Confirmed via ${doc.confirmedVia.replace('_', ' ')}` : 'Client confirmed'}
+              {doc.confirmedAt ? ` on ${format(new Date(doc.confirmedAt), 'd MMM yyyy')}` : ''}.
+              All physical items are in stock and ready to convert to an Invoice.
+            </p>
+          </div>
+          <button
+            onClick={handleUnconfirmOrder}
+            disabled={submitting}
+            className="btn-secondary text-xs font-semibold whitespace-nowrap"
+          >
+            Revert to Issued
+          </button>
         </div>
       )}
 
@@ -922,6 +1034,56 @@ export function DocumentDetail({ id }: { id: string }) {
                   className="btn-primary"
                 >
                   {submitting ? 'Recording...' : 'Confirm Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* CONFIRM CLIENT ORDER MODAL */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {showConfirmModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 no-print">
+          <div className="bg-white max-w-md w-full rounded-[16px] border border-[#E8E8ED] p-6 shadow-2xl">
+            <h3 className="text-[16px] font-bold text-[#1d1d1f] tracking-tight mb-1">
+              Confirm Client Order
+            </h3>
+            <p className="text-[13px] text-[#6e6e73] mb-4">
+              Quotation <strong className="text-[#1d1d1f]">{doc.refNumber}</strong> for <strong className="text-[#1d1d1f]">{doc.client.name}</strong>. Out-of-stock items will be added to the TANC Order List.
+            </p>
+
+            <form onSubmit={handleConfirmOrder} className="space-y-4">
+              <div>
+                <label className="label">Confirmed Via</label>
+                <select
+                  className="select"
+                  value={confirmChannel}
+                  onChange={e => setConfirmChannel(e.target.value as any)}
+                >
+                  <option value="WHATSAPP">WhatsApp</option>
+                  <option value="CALL">Phone Call</option>
+                  <option value="EMAIL">Email</option>
+                  <option value="IN_PERSON">In Person</option>
+                  <option value="OTHER">Other Platform</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E8ED]">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmModal(false)}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="btn-primary"
+                >
+                  {submitting ? 'Confirming...' : 'Confirm Order'}
                 </button>
               </div>
             </form>

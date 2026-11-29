@@ -271,7 +271,7 @@ export default function OrderListPage() {
             TANC Order &amp; Production List
           </h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Auto-compiled order requirements for out-of-stock items quoted to clients.
+            Compiled exclusively from confirmed client orders awaiting stock. Unconfirmed quotations are excluded until confirmed.
           </p>
         </div>
 

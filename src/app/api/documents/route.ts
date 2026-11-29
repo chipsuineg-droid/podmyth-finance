@@ -57,20 +57,7 @@ export async function POST(req: Request) {
 
   const { type, clientId, issueDate, dueDate, notes, items, allowBackorder, isPaid, paymentMethod, amountPaid } = parsed.data
 
-  let isQuoteOutOfStock = false
-  if (type === 'QUOTATION') {
-    for (const item of items) {
-      if (!item.variantId) {
-        isQuoteOutOfStock = true
-        break
-      }
-      const variant = await prisma.variant.findUnique({ where: { id: item.variantId }, include: { product: true } })
-      if (!variant || (!variant.product.isService && variant.stockQty < item.qty)) {
-        isQuoteOutOfStock = true
-        break
-      }
-    }
-  } else if (type === 'INVOICE') {
+  if (type === 'INVOICE') {
     for (const item of items) {
       if (!item.variantId) continue
       const variant = await prisma.variant.findUnique({ where: { id: item.variantId }, include: { product: true } })
@@ -87,7 +74,9 @@ export async function POST(req: Request) {
   const paid = Number(amountPaid ?? (isPaid ? totals.totalSellPrice : 0))
   let docStatus = 'DRAFT'
   if (type === 'QUOTATION') {
-    docStatus = isQuoteOutOfStock ? 'ORDER_PRESSED' : 'STOCK_READY'
+    // Quotations always start as ISSUED (unconfirmed). They only enter the order
+    // pipeline (ORDER_PRESSED or STOCK_READY) once a client confirms the order.
+    docStatus = 'ISSUED'
   } else if (type === 'INVOICE') {
     if (paid >= totals.totalSellPrice && totals.totalSellPrice > 0) {
       docStatus = 'PAID'
