@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { Decimal } from '@prisma/client/runtime/library'
 import { getNextRefNumber, calcOrderTotals } from '@/lib/finance'
 import { revalidateAllFinancialViews } from '@/lib/reconciliation'
+import { resolveCatalogVariantId } from '@/lib/variantMatch'
 
 const ItemSchema = z.object({
   variantId: z.string().optional().nullable(),
@@ -55,7 +56,14 @@ export async function POST(req: Request) {
   const parsed = DocumentSchema.safeParse(body)
   if (!parsed.success) return err(parsed.error.message)
 
-  const { type, clientId, issueDate, dueDate, notes, items, allowBackorder, isPaid, paymentMethod, amountPaid } = parsed.data
+  const { type, clientId, issueDate, dueDate, notes, items: rawItems, allowBackorder, isPaid, paymentMethod, amountPaid } = parsed.data
+
+  const items = await Promise.all(
+    rawItems.map(async (item) => ({
+      ...item,
+      variantId: await resolveCatalogVariantId(item.variantId, item.description, item.notes),
+    }))
+  )
 
   if (type === 'INVOICE') {
     for (const item of items) {

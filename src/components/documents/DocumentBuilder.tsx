@@ -18,6 +18,8 @@ interface Client { id: string; name: string; phone?: string; city?: string }
 interface LineItem {
   tempId: string
   variantId: string | null
+  stockQty?: number | null
+  isService?: boolean
   productName: string
   color: string
   size: string
@@ -144,6 +146,8 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
             return {
               tempId: it.id || Math.random().toString(36).slice(2),
               variantId: it.variantId || null,
+              stockQty: it.variant ? Number(it.variant.stockQty) : null,
+              isService: it.variant?.product?.isService ?? false,
               productName: parsed.productName,
               color: parsed.color,
               size: parsed.size,
@@ -189,6 +193,8 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
     setItems(prev => prev.map(it => it.tempId === tempId ? {
       ...it,
       variantId: variant.id,
+      stockQty: variant.stockQty,
+      isService: variant.product.isService,
       productName: prodName,
       color: col,
       size: sz,
@@ -473,6 +479,32 @@ function DocumentBuilderInner({ type, documentId }: { type: 'QUOTATION' | 'INVOI
                               onChange={e => updateItem(item.tempId, 'notes', e.target.value)}
                             />
                           </div>
+                        </div>
+
+                        {/* Live Stock Catalog Status */}
+                        <div className="pt-1 flex items-center gap-2 flex-wrap">
+                          {item.variantId ? (
+                            item.isService ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F7] text-[#6e6e73]">
+                                Service item · No physical stock deduction
+                              </span>
+                            ) : (item.stockQty ?? 0) >= Number(item.qty) ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(52,199,89,0.1)] text-[#1a7f37]">
+                                In Stock · {item.stockQty ?? 0} available
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(198,40,40,0.08)] text-[#C62828]">
+                                Out of Stock · {item.stockQty ?? 0} available (need {item.qty})
+                                {type === 'QUOTATION' ? ' · Needs TANC order if confirmed' : ' · Restock or allow backorder'}
+                              </span>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F5F5F7] text-[#6e6e73]">
+                              {type === 'INVOICE'
+                                ? 'Not linked from search (auto-matches catalog if exact match)'
+                                : 'Custom / unlinked item · Treated as out of stock if confirmed'}
+                            </span>
+                          )}
                         </div>
 
                         {/* Preview description tag */}

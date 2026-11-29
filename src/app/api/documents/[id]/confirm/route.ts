@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { ok, err } from '@/lib/api'
 import { z } from 'zod'
 import { revalidateAllFinancialViews } from '@/lib/reconciliation'
+import { resolveCatalogVariantId } from '@/lib/variantMatch'
 
 const ConfirmSchema = z.object({
   confirmedVia: z.enum(['WHATSAPP', 'CALL', 'EMAIL', 'IN_PERSON', 'OTHER']).default('WHATSAPP'),
@@ -40,12 +41,28 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // Determine whether all physical items can be fulfilled from current stock
   let needsStock = false
   for (const item of quote.items) {
-    if (!item.variantId || !item.variant) {
+    let variant = item.variant
+    if (!variant) {
+      const matchedId = await resolveCatalogVariantId(null, item.description, item.notes)
+      if (matchedId) {
+        variant = await prisma.variant.findUnique({
+          where: { id: matchedId },
+          include: { product: true },
+        })
+        if (variant) {
+          await prisma.documentItem.update({
+            where: { id: item.id },
+            data: { variantId: matchedId },
+          })
+        }
+      }
+    }
+    if (!variant) {
       needsStock = true
       break
     }
-    if (item.variant.product.isService) continue
-    if (item.variant.stockQty < item.qty) {
+    if (variant.product.isService) continue
+    if (variant.stockQty < item.qty) {
       needsStock = true
       break
     }

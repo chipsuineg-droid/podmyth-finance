@@ -23,12 +23,15 @@ export function revalidateAllFinancialViews() {
     revalidatePath('/invoices')
     revalidatePath('/quotations')
     revalidatePath('/inventory')
+    revalidatePath('/inventory/orders')
     revalidatePath('/inventory/movements')
     revalidatePath('/inventory/receive')
-    revalidatePath('/finance/profit-loss')
-    revalidatePath('/finance/cash-flow')
-    revalidatePath('/finance/balance-sheet')
+    revalidatePath('/inventory/stocktake')
+    revalidatePath('/finance/pl')
+    revalidatePath('/finance/cashflow')
+    revalidatePath('/finance/balance')
     revalidatePath('/finance/expenses')
+    revalidatePath('/reconciliation')
   } catch {
     // revalidatePath may throw when executed outside of Next.js server actions/request context
   }

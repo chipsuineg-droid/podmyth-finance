@@ -26,7 +26,6 @@ interface VariantItem {
 
 export default function InventoryCatalogPage() {
   const [variants, setVariants] = useState<VariantItem[]>([])
-  const [pressedQuotes, setPressedQuotes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('ALL')
@@ -35,18 +34,13 @@ export default function InventoryCatalogPage() {
   const loadVariants = useCallback(async () => {
     setLoading(true)
     try {
-      const [res, quoteRes] = await Promise.all([
-        fetch(`/api/inventory?lowStock=${lowStockOnly}`),
-        fetch(`/api/documents?type=QUOTATION&status=ORDER_PRESSED`),
-      ])
+      const res = await fetch(`/api/inventory?lowStock=${lowStockOnly}`)
       const json = await res.json()
-      const quoteJson = await quoteRes.json()
       setVariants((json.data ?? []).map((v: any) => ({
         ...v,
         defaultBuyPrice: Number(v.defaultBuyPrice),
         defaultSellPrice: Number(v.defaultSellPrice),
       })))
-      setPressedQuotes(quoteJson.data ?? [])
     } finally {
       setLoading(false)
     }
@@ -76,6 +70,10 @@ export default function InventoryCatalogPage() {
   const totalInventoryValuation = variants
     .filter(v => !v.product.isService)
     .reduce((s, v) => s + v.stockQty * v.defaultSellPrice, 0)
+
+  const totalInventoryCost = variants
+    .filter(v => !v.product.isService)
+    .reduce((s, v) => s + v.stockQty * v.defaultBuyPrice, 0)
 
   const lowStockCount = variants
     .filter(v => !v.product.isService && v.stockQty <= v.lowStockThreshold).length
@@ -120,7 +118,7 @@ export default function InventoryCatalogPage() {
         <div className="stat-card border-l-4 border-l-green-600">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Stock Value (at Selling Price)</p>
           <p className="text-2xl font-black text-[#111111] tabular-nums">{formatCurrency(totalInventoryValuation)}</p>
-          <p className="text-[11px] text-gray-400 mt-0.5">Asset valuation at retail selling value</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">Cost value (Balance Sheet): {formatCurrency(totalInventoryCost)}</p>
         </div>
 
         <div className={`stat-card border-l-4 ${lowStockCount > 0 ? 'border-l-[#C62828]' : 'border-l-gray-300'}`}>
@@ -133,51 +131,6 @@ export default function InventoryCatalogPage() {
           </p>
         </div>
       </div>
-
-      {/* Orders Pressed / Awaiting Stock Panel */}
-      {pressedQuotes.length > 0 && (
-        <div className="card border-l-4 border-l-[#C62828] p-5 space-y-3 bg-white">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-black uppercase tracking-wider text-[#111111]">
-              Orders Pressed / Awaiting Stock ({pressedQuotes.length} active order{pressedQuotes.length > 1 ? 's' : ''})
-            </h2>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/inventory/orders"
-                className="btn-primary text-xs"
-              >
-                View TANC Order List &rarr;
-              </Link>
-              <Link
-                href="/inventory/receive"
-                className="btn-secondary text-xs"
-              >
-                Receive Stock &rarr;
-              </Link>
-            </div>
-          </div>
-          <p className="text-xs text-gray-500">
-            The following quotations have requested items currently out of stock. Stock incoming via Receive Stock will automatically clear these orders for invoicing.
-          </p>
-          <div className="divide-y divide-[#E5E5E5] border-t border-[#E5E5E5]">
-            {pressedQuotes.map((q: any) => (
-              <div key={q.id} className="py-2.5 flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-mono font-bold text-[#C62828] mr-2">{q.refNumber}</span>
-                  <span className="font-bold text-[#111111]">{q.client?.name}</span>
-                  <span className="text-gray-500 ml-2">({(q.items || []).map((i: any) => `${i.qty}x ${i.description}`).join(', ')})</span>
-                </div>
-                <Link
-                  href={`/quotations/${q.id}`}
-                  className="font-bold text-[#111111] hover:text-[#C62828] hover:underline"
-                >
-                  View Quote &rarr;
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Filters & Search */}
       <div className="flex flex-wrap items-center justify-between gap-4">

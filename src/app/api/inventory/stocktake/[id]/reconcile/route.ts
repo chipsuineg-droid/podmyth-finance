@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { ok, err } from '@/lib/api'
 import { z } from 'zod'
 import { Decimal } from '@prisma/client/runtime/library'
+import { revalidateAllFinancialViews } from '@/lib/reconciliation'
 
 const ReconcileSchema = z.object({
   lines: z.array(z.object({ lineId: z.string(), physicalCount: z.number().int().min(0) })),
@@ -51,5 +52,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       data: { status: 'RECONCILED', reconciledAt: new Date(), notes: parsed.data.notes }
     })
   })
+  revalidateAllFinancialViews()
   return ok({ reconciled: true })
 }

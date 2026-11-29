@@ -4,11 +4,19 @@ import { z } from 'zod'
 import { Decimal } from '@prisma/client/runtime/library'
 import { revalidateAllFinancialViews } from '@/lib/reconciliation'
 import { calcOrderTotals } from '@/lib/finance'
+import { resolveCatalogVariantId } from '@/lib/variantMatch'
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const doc = await prisma.document.findUnique({
     where: { id: params.id },
-    include: { client: true, items: { orderBy: { sortOrder: 'asc' } }, payments: { orderBy: { paidAt: 'desc' } } }
+    include: {
+      client: true,
+      items: {
+        include: { variant: { include: { product: true } } },
+        orderBy: { sortOrder: 'asc' },
+      },
+      payments: { orderBy: { paidAt: 'desc' } },
+    }
   })
   if (!doc) return err('Document not found', 404)
   return ok(doc)
@@ -157,7 +165,13 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     return err('Cannot edit a voided document')
   }
 
-  const { clientId, issueDate, dueDate, notes, allowBackorder, items } = parsed.data
+  const { clientId, issueDate, dueDate, notes, allowBackorder, items: rawItems } = parsed.data
+  const items = await Promise.all(
+    rawItems.map(async (item) => ({
+      ...item,
+      variantId: await resolveCatalogVariantId(item.variantId, item.description, item.notes),
+    }))
+  )
   const isInvoice = currentDoc.type === 'INVOICE'
   const totals = calcOrderTotals(items.map(it => ({ ...it, notes: it.notes ?? undefined })))
 
