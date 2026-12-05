@@ -3,6 +3,10 @@ import { format } from 'date-fns'
 import { Decimal } from '@prisma/client/runtime/library'
 import { revalidatePath } from 'next/cache'
 
+// Verified physical cash-in-hand baseline as of 5 Dec 2026 09:55 CAT (07:55 UTC)
+export const CASH_BASELINE_AMOUNT = 570.50
+export const CASH_BASELINE_AT = new Date('2026-12-05T07:55:00.000Z')
+
 export interface ReconciledFinanceMetrics {
   cashAvailable: number
   pendingFunds: number
@@ -213,13 +217,15 @@ export async function getReconciledFinanceMetrics(): Promise<ReconciledFinanceMe
       select: { stockQty: true, defaultSellPrice: true }
     }),
     prisma.payment.findMany({
+      where: { createdAt: { gt: CASH_BASELINE_AT } },
       include: { document: true }
     }),
     prisma.expense.aggregate({
+      where: { createdAt: { gt: CASH_BASELINE_AT } },
       _sum: { amount: true }
     }),
     prisma.memberSubscription.aggregate({
-      where: { status: 'PAID' },
+      where: { status: 'PAID', createdAt: { gt: CASH_BASELINE_AT } },
       _sum: { amount: true }
     }),
     prisma.actionPoint.findMany({
@@ -231,13 +237,12 @@ export async function getReconciledFinanceMetrics(): Promise<ReconciledFinanceMe
     })
   ])
 
-  // 1. CASH AVAILABLE (Pure live ledger: all customer payments + paid member contributions - expenses)
-  // No legacy historical cash-in baseline carried over.
+  // 1. CASH AVAILABLE (Verified $570.50 as of 5 Dec 2026 + subsequent receipts - subsequent expenses)
   const totalCashPayments = payments.reduce((s, p) => s + Number(p.amount), 0)
   const totalMemberContrib = Number(memberSubsAgg._sum.amount ?? 0)
   const totalExpenses = Number(expensesAgg._sum.amount ?? 0)
 
-  const cashAvailable = totalCashPayments + totalMemberContrib - totalExpenses
+  const cashAvailable = CASH_BASELINE_AMOUNT + totalCashPayments + totalMemberContrib - totalExpenses
 
   // 2. PENDING FUNDS (Receivables)
   const pendingBreakdown: { refNumber: string; clientName: string; amountOwing: number }[] = []

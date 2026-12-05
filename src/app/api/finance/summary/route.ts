@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { ok } from '@/lib/api'
+import { CASH_BASELINE_AMOUNT, CASH_BASELINE_AT } from '@/lib/reconciliation'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,10 +42,16 @@ export async function GET(req: Request) {
       where: dateFilter ? { paidAt: dateFilter } : {},
       _sum: { amount: true },
     }),
-    prisma.payment.aggregate({ _sum: { amount: true } }),
-    prisma.expense.aggregate({ _sum: { amount: true } }),
+    prisma.payment.aggregate({
+      where: { createdAt: { gt: CASH_BASELINE_AT } },
+      _sum: { amount: true },
+    }),
+    prisma.expense.aggregate({
+      where: { createdAt: { gt: CASH_BASELINE_AT } },
+      _sum: { amount: true },
+    }),
     prisma.memberSubscription.aggregate({
-      where: { status: 'PAID' },
+      where: { status: 'PAID', createdAt: { gt: CASH_BASELINE_AT } },
       _sum: { amount: true },
     }),
     prisma.document.aggregate({
@@ -72,12 +79,11 @@ export async function GET(req: Request) {
   const totalCollected = Number(paymentAgg._sum.amount ?? 0)
   const arBalance = Math.max(0, Number(arAgg._sum.totalSellPrice ?? 0) - Number(arAgg._sum.amountPaid ?? 0))
 
-  // Unified pure ledger Cash on Hand (matches Dashboard, Sidebar, Balance Sheet, and Monthly Audits):
-  // All customer payments + paid member contributions - all operating expenses
+  // Unified Cash on Hand (Verified $570.50 as of 5 Dec 2026 + subsequent payments/contributions - subsequent expenses)
   const totalAllPayments = Number(allPaymentsAgg._sum.amount ?? 0)
   const totalAllSubs = Number(allSubsAgg._sum.amount ?? 0)
   const totalAllExpenses = Number(allExpensesAgg._sum.amount ?? 0)
-  const cashAvailable = totalAllPayments + totalAllSubs - totalAllExpenses
+  const cashAvailable = CASH_BASELINE_AMOUNT + totalAllPayments + totalAllSubs - totalAllExpenses
 
   return ok({
     grossRevenue,

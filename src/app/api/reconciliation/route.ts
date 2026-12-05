@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { ok, err } from '@/lib/api'
 import { startOfMonth, endOfMonth, format } from 'date-fns'
 import { z } from 'zod'
+import { CASH_BASELINE_AMOUNT, CASH_BASELINE_AT } from '@/lib/reconciliation'
 
 export const dynamic = 'force-dynamic'
 
@@ -157,13 +158,38 @@ export async function GET(req: Request) {
   })
   const topProducts = Object.values(productMoveMap).sort((a, b) => b.unitsSold - a.unitsSold)
 
-  // 3. Cash Reconciliation (opening + payments + member contributions - expenses)
-  const openingCash = Number(priorPayments._sum.amount ?? 0) - Number(priorExpenses._sum.amount ?? 0)
+  // 3. Cash Reconciliation
+  // For current/future periods (>= Dec 2026), anchor closing cash to the verified $570.50 baseline as of 5 Dec 2026
   const totalInvoicePayments = monthPayments.reduce((s, p) => s + Number(p.amount), 0)
   const totalSubscriptions = monthSubscriptions.reduce((s, m) => s + Number(m.amount), 0)
   const totalCashReceived = totalInvoicePayments + totalSubscriptions
   const totalCashOutflows = totalOperatingExpenses
-  const closingCash = openingCash + totalCashReceived - totalCashOutflows
+
+  let openingCash = Number(priorPayments._sum.amount ?? 0) - Number(priorExpenses._sum.amount ?? 0)
+  let closingCash = openingCash + totalCashReceived - totalCashOutflows
+
+  if (requestedMonth >= '2026-12') {
+    const [postBasePay, postBaseSubs, postBaseExp] = await Promise.all([
+      prisma.payment.aggregate({
+        where: { createdAt: { gt: CASH_BASELINE_AT }, paidAt: { lte: endDate } },
+        _sum: { amount: true },
+      }),
+      prisma.memberSubscription.aggregate({
+        where: { status: 'PAID', createdAt: { gt: CASH_BASELINE_AT, lte: endDate } },
+        _sum: { amount: true },
+      }),
+      prisma.expense.aggregate({
+        where: { createdAt: { gt: CASH_BASELINE_AT }, date: { lte: endDate } },
+        _sum: { amount: true },
+      }),
+    ])
+    closingCash =
+      CASH_BASELINE_AMOUNT +
+      Number(postBasePay._sum.amount ?? 0) +
+      Number(postBaseSubs._sum.amount ?? 0) -
+      Number(postBaseExp._sum.amount ?? 0)
+    openingCash = closingCash - (totalCashReceived - totalCashOutflows)
+  }
 
   // Payment method breakdown
   const methodMap: Record<string, number> = {}
