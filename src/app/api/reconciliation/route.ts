@@ -157,14 +157,11 @@ export async function GET(req: Request) {
   })
   const topProducts = Object.values(productMoveMap).sort((a, b) => b.unitsSold - a.unitsSold)
 
-  // 3. Cash Reconciliation (opening + payments - expenses)
-  const openingCash = Math.max(
-    0,
-    Number(priorPayments._sum.amount ?? 0) - Number(priorExpenses._sum.amount ?? 0)
-  )
+  // 3. Cash Reconciliation (opening + payments + member contributions - expenses)
+  const openingCash = Number(priorPayments._sum.amount ?? 0) - Number(priorExpenses._sum.amount ?? 0)
   const totalInvoicePayments = monthPayments.reduce((s, p) => s + Number(p.amount), 0)
   const totalSubscriptions = monthSubscriptions.reduce((s, m) => s + Number(m.amount), 0)
-  const totalCashReceived = totalInvoicePayments
+  const totalCashReceived = totalInvoicePayments + totalSubscriptions
   const totalCashOutflows = totalOperatingExpenses
   const closingCash = openingCash + totalCashReceived - totalCashOutflows
 
@@ -237,13 +234,22 @@ export async function GET(req: Request) {
     }
   })
 
-  const inflowItems = monthPayments.map(p => ({
-    source: p.document?.client?.name ? `${p.document.client.name} (${p.document.refNumber})` : (p.notes || 'Direct Payment'),
-    amount: Number(p.amount),
-    method: p.method,
-    date: format(new Date(p.paidAt), 'yyyy-MM-dd'),
-    ref: p.document?.refNumber,
-  }))
+  const inflowItems = [
+    ...monthPayments.map(p => ({
+      source: p.document?.client?.name ? `${p.document.client.name} (${p.document.refNumber})` : (p.notes || 'Direct Payment'),
+      amount: Number(p.amount),
+      method: p.method,
+      date: format(new Date(p.paidAt), 'yyyy-MM-dd'),
+      ref: p.document?.refNumber,
+    })),
+    ...monthSubscriptions.map(s => ({
+      source: `Member Contribution — ${s.memberName}`,
+      amount: Number(s.amount),
+      method: 'SUBSCRIPTION',
+      date: format(new Date(s.createdAt), 'yyyy-MM-dd'),
+      ref: `${s.month} ${s.year}`,
+    })),
+  ]
 
   const outflowItems = monthExpenses.map(e => ({
     description: e.description,
@@ -251,6 +257,144 @@ export async function GET(req: Request) {
     amount: Number(e.amount),
     date: format(new Date(e.date), 'yyyy-MM-dd'),
   }))
+
+  // 7. Executive Financial Advisory Engine (Data-driven CFO analysis)
+  const fmt = (n: number) => `$${n.toFixed(2)}`
+  const netCashFlowVal = totalCashReceived - totalCashOutflows
+  const collectionRateVal = grossRevenue > 0 ? Math.min(100, (totalInvoicePayments / grossRevenue) * 100) : 0
+  const unconfirmedQuoteVal = monthQuotes
+    .filter(q => q.status === 'DRAFT' || q.status === 'ISSUED')
+    .reduce((s, q) => s + Number(q.totalSellPrice), 0)
+
+  const recommendations: Array<{
+    area: string
+    severity: 'HIGH' | 'MEDIUM' | 'POSITIVE'
+    finding: string
+    action: string
+  }> = []
+
+  // A. Liquidity & Cash Flow
+  if (closingCash < 0) {
+    recommendations.push({
+      area: 'Liquidity & Cash Position',
+      severity: 'HIGH',
+      finding: `Closing cash position is negative (${fmt(closingCash)}), with operating outflows (${fmt(totalCashOutflows)}) exceeding inflows (${fmt(totalCashReceived)}).`,
+      action: `Freeze non-essential overhead spending immediately and prioritize collecting ${fmt(totalPendingInvoices)} in outstanding receivables.`,
+    })
+  } else if (netCashFlowVal < 0) {
+    recommendations.push({
+      area: 'Cash Burn Warning',
+      severity: 'MEDIUM',
+      finding: `Net cash flow for ${monthLabel} is negative (${fmt(netCashFlowVal)}), reducing cash reserves from ${fmt(openingCash)} to ${fmt(closingCash)}.`,
+      action: `Audit recurring overheads and accelerate conversion of confirmed orders to paid invoices before month-end.`,
+    })
+  } else {
+    recommendations.push({
+      area: 'Liquidity & Cash Flow',
+      severity: 'POSITIVE',
+      finding: `Positive net cash generation of ${fmt(netCashFlowVal)} in ${monthLabel}, bringing closing cash on hand to ${fmt(closingCash)}.`,
+      action: `Maintain a minimum operating buffer of ${fmt(Math.max(100, totalOperatingExpenses * 1.5))} before committing surplus cash to speculative stock.`,
+    })
+  }
+
+  // B. Receivables & Credit Control
+  if (totalPendingInvoices > 0) {
+    const topDebtors = pendingInvoices
+      .map(inv => ({
+        name: inv.client.name,
+        ref: inv.refNumber,
+        owing: Math.max(0, Number(inv.totalSellPrice) - Number(inv.amountPaid)),
+      }))
+      .sort((a, b) => b.owing - a.owing)
+      .slice(0, 3)
+    const debtorList = topDebtors.map(d => `${d.name} (${d.ref}: ${fmt(d.owing)})`).join(', ')
+    const highRisk = grossRevenue > 0 ? totalPendingInvoices > grossRevenue * 0.35 : totalPendingInvoices > 50
+    recommendations.push({
+      area: 'Accounts Receivable & Credit Control',
+      severity: highRisk ? 'HIGH' : 'MEDIUM',
+      finding: `${fmt(totalPendingInvoices)} remains uncollected across ${pendingInvoices.length} invoice(s). Top balances: ${debtorList}.`,
+      action: `Issue formal payment reminders with EcoCash USSD details and require a 50% upfront deposit on repeat orders from overdue accounts.`,
+    })
+  } else if (monthInvoices.length > 0) {
+    recommendations.push({
+      area: 'Accounts Receivable & Credit Control',
+      severity: 'POSITIVE',
+      finding: `Zero overdue receivables — 100% of invoiced sales up to ${monthLabel} have been settled.`,
+      action: `Continue enforcing payment on delivery or deposit-before-processing terms.`,
+    })
+  }
+
+  // C. Margin & Overhead Discipline
+  if (monthInvoices.length > 0) {
+    if (grossMargin < 30) {
+      recommendations.push({
+        area: 'Gross Margin Compression',
+        severity: 'HIGH',
+        finding: `Gross margin stands at ${grossMargin.toFixed(1)}% (${fmt(grossProfit)} on ${fmt(grossRevenue)} revenue), below the 30% target threshold.`,
+        action: `Renegotiate unit wholesale costs with TANC or adjust retail pricing on low-margin SKUs.`,
+      })
+    } else if (netTradingProfit < 0) {
+      const topExp = expenseCategoryBreakdown[0]
+      recommendations.push({
+        area: 'Overhead Absorption',
+        severity: 'HIGH',
+        finding: `Operating overheads (${fmt(totalOperatingExpenses)}) exceeded gross profit (${fmt(grossProfit)}), resulting in a net loss of ${fmt(netTradingProfit)}.${topExp ? ` Largest cost driver: ${topExp.category} (${fmt(topExp.amount)}).` : ''}`,
+        action: `Cap discretionary spending in ${topExp ? topExp.category : 'overheads'} until monthly gross profit exceeds ${fmt(totalOperatingExpenses * 1.25)}.`,
+      })
+    } else {
+      recommendations.push({
+        area: 'Profitability & Margin Health',
+        severity: 'POSITIVE',
+        finding: `Healthy gross margin of ${grossMargin.toFixed(1)}% and net operating margin of ${netMargin.toFixed(1)}% (${fmt(netTradingProfit)} net profit).`,
+        action: `Reinvest net surplus into top-selling variants while keeping overheads below 35% of gross profit.`,
+      })
+    }
+  }
+
+  // D. Inventory & TANC Procurement
+  if (awaitingStockCount > 0) {
+    recommendations.push({
+      area: 'Fulfillment & TANC Procurement',
+      severity: 'MEDIUM',
+      finding: `${awaitingStockCount} confirmed client order(s) are currently blocked awaiting TANC stock delivery.`,
+      action: `Submit the consolidated TANC Order List immediately to unlock trapped revenue and convert confirmed orders to invoices.`,
+    })
+  }
+  if (shrinkageValue > 0) {
+    recommendations.push({
+      area: 'Inventory Control & Shrinkage',
+      severity: 'HIGH',
+      finding: `Stock take / manual adjustments recorded ${fmt(shrinkageValue)} in inventory shrinkage at cost during ${monthLabel}.`,
+      action: `Enforce mandatory invoice creation before physical dispatch and conduct bi-weekly Stock Takes on high-value scrubs.`,
+    })
+  }
+
+  // E. Quotation Pipeline
+  if (unconfirmedCount > 0) {
+    recommendations.push({
+      area: 'Sales Pipeline Conversion',
+      severity: 'MEDIUM',
+      finding: `${unconfirmedCount} quotation(s) totaling ${fmt(unconfirmedQuoteVal)} remain unconfirmed by clients (${conversionRate.toFixed(0)}% confirmation rate).`,
+      action: `Follow up via WhatsApp/call within 48 hours of issuing quotes to convert pending interest into confirmed orders.`,
+    })
+  }
+
+  const highIssues = recommendations.filter(r => r.severity === 'HIGH').length
+  const medIssues = recommendations.filter(r => r.severity === 'MEDIUM').length
+  const healthRating: 'STRONG' | 'STABLE' | 'ATTENTION REQUIRED' | 'CRITICAL' =
+    highIssues >= 2 || closingCash < 0
+      ? 'CRITICAL'
+      : highIssues === 1
+      ? 'ATTENTION REQUIRED'
+      : medIssues >= 2
+      ? 'STABLE'
+      : 'STRONG'
+
+  const executiveSummary =
+    `For ${monthLabel}, PodMyth Group recorded ${fmt(grossRevenue)} in billed revenue across ${monthInvoices.length} invoice(s), ` +
+    `generating ${fmt(grossProfit)} gross profit (${grossMargin.toFixed(1)}% margin) and ${fmt(netTradingProfit)} net profit after ${fmt(totalOperatingExpenses)} in operating expenses. ` +
+    `Cash on hand closed at ${fmt(closingCash)} (net cash flow ${netCashFlowVal >= 0 ? '+' : ''}${fmt(netCashFlowVal)}), alongside ${fmt(totalPendingInvoices)} in pending client receivables ` +
+    `and ${fmt(stockInventoryValue)} in retail stock (${fmt(stockInventoryCost)} at cost across ${stockUnitsCount} units), bringing total consolidated assets to ${fmt(totalRecordedAssets)}.`
 
   return ok({
     month: requestedMonth,
@@ -271,9 +415,15 @@ export async function GET(req: Request) {
     totalSubscriptions,
     outflowItems,
     totalCashOutflows,
-    netCashFlow: totalCashReceived - totalCashOutflows,
+    netCashFlow: netCashFlowVal,
     paymentMethodBreakdown,
     expenseCategoryBreakdown,
+    // Financial Advisory
+    advisory: {
+      healthRating,
+      executiveSummary,
+      recommendations,
+    },
     // Receivables
     pendingInvoices: pendingInvoices.map(inv => ({
       id: inv.id,

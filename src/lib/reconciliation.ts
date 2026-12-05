@@ -154,10 +154,11 @@ export async function reconcileLedgerAndInventory() {
       }
     }
 
-    // 2. Scan all Quotations: update ORDER_PRESSED vs STOCK_READY badges based on live catalog counts
+    // 2. Scan ONLY confirmed Quotations: update ORDER_PRESSED vs STOCK_READY based on live catalog counts.
+    // Unconfirmed DRAFT / ISSUED quotations must never be altered automatically.
     const quotations = await tx.document.findMany({
-      where: { type: 'QUOTATION', status: { notIn: ['ACCEPTED', 'REJECTED', 'VOID'] } },
-      include: { items: { include: { variant: true } } }
+      where: { type: 'QUOTATION', status: { in: ['ORDER_PRESSED', 'STOCK_READY'] } },
+      include: { items: { include: { variant: { include: { product: true } } } } }
     })
 
     for (const quote of quotations) {
@@ -167,6 +168,7 @@ export async function reconcileLedgerAndInventory() {
           isOutOfStock = true
           break
         }
+        if (item.variant.product.isService) continue
         if (item.variant.stockQty < item.qty) {
           isOutOfStock = true
           break
@@ -174,7 +176,7 @@ export async function reconcileLedgerAndInventory() {
       }
 
       const newStatus = isOutOfStock ? 'ORDER_PRESSED' : 'STOCK_READY'
-      if (quote.status !== newStatus && quote.status !== 'ACCEPTED') {
+      if (quote.status !== newStatus) {
         await tx.document.update({
           where: { id: quote.id },
           data: { status: newStatus }
@@ -229,21 +231,13 @@ export async function getReconciledFinanceMetrics(): Promise<ReconciledFinanceMe
     })
   ])
 
-  // 1. CASH AVAILABLE (Physical cash in hand)
-  // Baseline audited cash on Nov 21 = $384.00
-  // Note: Dr. Tawo's initial deposit ($20.00 on Nov 20) was already inside the $384.00 physical count.
-  const baseCash = 384.00
-
-  // Filter out Dr. Tawo's initial deposit payment so it isn't double-counted
-  const newPayments = payments.filter(p => {
-    const isTawoInitialDeposit = p.notes && p.notes.includes('initial deposit')
-    return !isTawoInitialDeposit
-  })
-  const totalNewCashPayments = newPayments.reduce((s, p) => s + Number(p.amount), 0)
+  // 1. CASH AVAILABLE (Pure live ledger: all customer payments + paid member contributions - expenses)
+  // No legacy historical cash-in baseline carried over.
+  const totalCashPayments = payments.reduce((s, p) => s + Number(p.amount), 0)
   const totalMemberContrib = Number(memberSubsAgg._sum.amount ?? 0)
   const totalExpenses = Number(expensesAgg._sum.amount ?? 0)
 
-  const cashAvailable = baseCash + totalNewCashPayments + totalMemberContrib - totalExpenses
+  const cashAvailable = totalCashPayments + totalMemberContrib - totalExpenses
 
   // 2. PENDING FUNDS (Receivables)
   const pendingBreakdown: { refNumber: string; clientName: string; amountOwing: number }[] = []

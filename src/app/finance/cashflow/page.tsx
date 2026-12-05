@@ -32,9 +32,9 @@ export default function CashFlowPage() {
       `Generated: ${new Date().toISOString()}`,
       '',
       'Category,Amount (USD)',
-      `Total Cash Inflows (Collected),+$${summary.totalCollected.toFixed(2)}`,
-      `Cash Outflows (COGS & Overheads),-$${(summary.totalCOGS + summary.totalExpenses).toFixed(2)}`,
-      `Net Cash Flow,$${(summary.totalCollected - (summary.totalCOGS + summary.totalExpenses)).toFixed(2)}`,
+      `Total Cash Inflows (Collected + Member Contributions),+$${totalInflows.toFixed(2)}`,
+      `Cash Outflows (COGS & Overheads),-$${outflows.toFixed(2)}`,
+      `Net Cash Flow,$${netCashFlow.toFixed(2)}`,
     ]
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
@@ -44,8 +44,9 @@ export default function CashFlowPage() {
     a.click()
   }
 
-  const outflows = summary ? summary.totalCOGS + summary.totalExpenses : 0
-  const netCashFlow = summary ? summary.totalCollected - outflows : 0
+  const totalInflows = summary ? Number(summary.totalCollected ?? 0) + Number(summary.totalSubscriptions ?? 0) : 0
+  const outflows = summary ? Number(summary.totalCOGS ?? 0) + Number(summary.totalExpenses ?? 0) : 0
+  const netCashFlow = totalInflows - outflows
 
   return (
     <div className="p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
@@ -117,10 +118,18 @@ export default function CashFlowPage() {
                     <td className="py-2 text-right text-gray-400">$0.00</td>
                   </tr>
                 )}
+                {Number(summary.totalSubscriptions ?? 0) > 0 && (
+                  <tr className="hover:bg-[#F8F9FA]">
+                    <td className="py-2 pl-4 text-gray-700">Member Capital Contributions (Paid Subscriptions)</td>
+                    <td className="py-2 text-right font-semibold tabular-nums text-green-700">
+                      +{formatCurrency(summary.totalSubscriptions)}
+                    </td>
+                  </tr>
+                )}
                 <tr className="border-t border-[#E5E5E5] bg-[#F8F9FA]">
                   <td className="py-2.5 font-bold uppercase tracking-wider text-[#111111]">Total Cash Inflows</td>
                   <td className="py-2.5 text-right font-black tabular-nums text-green-800 text-sm">
-                    +{formatCurrency(summary.totalCollected)}
+                    +{formatCurrency(totalInflows)}
                   </td>
                 </tr>
 

@@ -115,6 +115,16 @@ interface ReconciliationData {
   }
   topProducts: TopProductItem[]
   actionPoints: ActionPointItem[]
+  advisory?: {
+    healthRating: 'STRONG' | 'STABLE' | 'ATTENTION REQUIRED' | 'CRITICAL'
+    executiveSummary: string
+    recommendations: Array<{
+      area: string
+      severity: 'HIGH' | 'MEDIUM' | 'POSITIVE'
+      finding: string
+      action: string
+    }>
+  }
 }
 
 export default function ReconciliationReportPage() {
@@ -236,6 +246,15 @@ export default function ReconciliationReportPage() {
     data.outflowItems.forEach(o => {
       lines.push(`"${o.description}","${o.category}",${o.amount.toFixed(2)},"${o.date || ''}"`)
     })
+    if (data.advisory) {
+      lines.push(``)
+      lines.push(`7. EXECUTIVE FINANCIAL ADVISORY (${data.advisory.healthRating})`)
+      lines.push(`"${data.advisory.executiveSummary.replace(/"/g, '""')}"`)
+      lines.push(`Area,Severity,Finding,Recommended Action`)
+      data.advisory.recommendations.forEach(r => {
+        lines.push(`"${r.area}","${r.severity}","${r.finding.replace(/"/g, '""')}","${r.action.replace(/"/g, '""')}"`)
+      })
+    }
 
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -351,6 +370,58 @@ export default function ReconciliationReportPage() {
               </p>
             </div>
           </div>
+
+          {/* 1B. Executive Financial Advisor Summary & Recommendations */}
+          {data.advisory && (
+            <div className="card space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E8E8ED]">
+                <div>
+                  <h2 className="text-[15px] font-bold text-[#1d1d1f]">
+                    Executive Financial Advisory — {data.monthLabel}
+                  </h2>
+                  <p className="text-[12px] text-[#6e6e73]">
+                    Corporate assessment &amp; strategic recommendations based on live ledger figures
+                  </p>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                  data.advisory.healthRating === 'CRITICAL' || data.advisory.healthRating === 'ATTENTION REQUIRED'
+                    ? 'bg-[rgba(198,40,40,0.08)] text-[#C62828]'
+                    : data.advisory.healthRating === 'STRONG'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'bg-[#F5F5F7] text-[#1d1d1f]'
+                }`}>
+                  Rating: {data.advisory.healthRating}
+                </span>
+              </div>
+
+              <p className="text-[13px] text-[#1d1d1f] leading-relaxed bg-[#F5F5F7] rounded-[12px] p-4">
+                {data.advisory.executiveSummary}
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {data.advisory.recommendations.map((rec, i) => (
+                  <div key={i} className="rounded-[12px] border border-[#E8E8ED] p-4 space-y-1.5 bg-white">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-bold text-[#1d1d1f]">{rec.area}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        rec.severity === 'HIGH'
+                          ? 'bg-[rgba(198,40,40,0.08)] text-[#C62828]'
+                          : rec.severity === 'MEDIUM'
+                          ? 'bg-[#F5F5F7] text-[#1d1d1f]'
+                          : 'bg-[#1d1d1f] text-white'
+                      }`}>
+                        {rec.severity === 'POSITIVE' ? 'HEALTHY' : rec.severity === 'HIGH' ? 'PRIORITY' : 'MONITOR'}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[#6e6e73] leading-relaxed">{rec.finding}</p>
+                    <p className="text-[12px] font-semibold text-[#1d1d1f] pt-1">
+                      Recommendation: <span className="font-normal text-[#1d1d1f]">{rec.action}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* 2. Trading P&L + Quotation Pipeline + Inventory Audit */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

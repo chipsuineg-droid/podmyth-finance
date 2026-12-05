@@ -24,10 +24,11 @@ export default function BalanceSheetPage() {
     loadData()
   }, [loadData])
 
-  // Balance sheet figures
-  const inventoryVal = summary ? summary.inventoryValue : 694.00
-  const arVal = summary ? summary.arBalance : 32.00
-  const cashVal = summary ? (summary.cashAvailable ?? 384.00) : 384.00
+  // Balance sheet figures (100% live from unified ledger)
+  const inventoryVal = summary ? Number(summary.inventoryValue ?? 0) : 0
+  const inventoryCost = summary ? Number(summary.inventoryCost ?? 0) : 0
+  const arVal = summary ? Number(summary.arBalance ?? 0) : 0
+  const cashVal = summary ? Number(summary.cashAvailable ?? 0) : 0
   const totalAssets = inventoryVal + arVal + cashVal
   const totalLiabilities = 0
   const totalEquity = totalAssets - totalLiabilities
@@ -124,7 +125,7 @@ export default function BalanceSheetPage() {
                   </tr>
                   <tr className="hover:bg-[#F8F9FA] border-t border-[#E5E5E5]">
                     <td className="py-2.5 font-medium text-gray-800">
-                      Current Warehouse Inventory Valuation (Verified Stock at Retail Selling Price)
+                      Current Warehouse Inventory Valuation (Retail Value · Cost Basis: {formatCurrency(inventoryCost)})
                     </td>
                     <td className="py-2.5 text-right font-bold tabular-nums text-[#111111]">
                       {formatCurrency(inventoryVal)}
